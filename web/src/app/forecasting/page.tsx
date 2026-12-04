@@ -357,54 +357,19 @@ export default function ForecastingPage() {
                 </div>
               </div>
             </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>Revenue Change</span><strong className="font-mono">{revenueChangePct}%</strong></div>
-              <input type="range" min={-40} max={50} step={2} value={revenueChangePct} onChange={(e) => setRevenueChangePct(Number(e.target.value))} className="w-full accent-[#24D6A1]" />
-            </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>Expense Increase</span><strong className="font-mono">{expenseIncreasePct}%</strong></div>
-              <input type="range" min={-20} max={50} step={2} value={expenseIncreasePct} onChange={(e) => setExpenseIncreasePct(Number(e.target.value))} className="w-full accent-[#FF5B70]" />
-            </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>Customer Payment Delay</span><strong className="font-mono">{customerDelayDays} days</strong></div>
-              <input type="range" min={0} max={60} step={3} value={customerDelayDays} onChange={(e) => setCustomerDelayDays(Number(e.target.value))} className="w-full accent-[#FFB547]" />
-            </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>Inventory Cost Change</span><strong className="font-mono">{inventoryCostChangePct}%</strong></div>
-              <input type="range" min={-10} max={40} step={2} value={inventoryCostChangePct} onChange={(e) => setInventoryCostChangePct(Number(e.target.value))} className="w-full accent-[#9B7CFF]" />
-            </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>Monthly Investment</span><strong className="font-mono">₹{monthlyInvestmentRupees.toLocaleString('en-IN')}</strong></div>
-              <input type="range" min={0} max={100000} step={5000} value={monthlyInvestmentRupees} onChange={(e) => setMonthlyInvestmentRupees(Number(e.target.value))} className="w-full accent-[#5378FF]" />
-            </div>
-            <div>
-              <div className="flex justify-between mb-1"><span>Unexpected One-Time Expense</span><strong className="font-mono">₹{unexpectedExpenseRupees.toLocaleString('en-IN')}</strong></div>
-              <input type="range" min={0} max={300000} step={10000} value={unexpectedExpenseRupees} onChange={(e) => setUnexpectedExpenseRupees(Number(e.target.value))} className="w-full accent-[#FF5B70]" />
-            </div>
 
-            <div className="pt-2 border-t border-[var(--border-subtle)] flex gap-2">
+            {/* Pinned Save Bar */}
+            <div className="pt-3 mt-2 border-t border-[var(--border-subtle)] flex gap-2">
               <input
                 value={scenarioName}
                 onChange={(e) => setScenarioName(e.target.value)}
-                className="flex-1 rounded-lg surface-elevated px-2.5 py-1.5"
+                placeholder="Scenario name..."
+                className="flex-1 rounded-lg surface-elevated px-2.5 py-2 text-xs focus:outline-none focus:border-[#38D9FF]"
               />
               <button
-                onClick={() =>
-                  saveSimulation({
-                    name: scenarioName || 'Saved Scenario',
-                    revenueChangePct,
-                    expenseIncreasePct,
-                    customerDelayDays,
-                    inventoryCostChangePct,
-                    monthlyInvestmentPaise: monthlyInvestmentRupees * 100,
-                    unexpectedExpensePaise: unexpectedExpenseRupees * 100,
-                    medianOutcomePaise: finalPt?.p50Paise ?? 0,
-                    optimisticOutcomePaise: finalPt?.p90Paise ?? 0,
-                    pessimisticOutcomePaise: finalPt?.p10Paise ?? 0,
-                    shortageProbabilityPct: forecast.shortageProbabilityPct,
-                  })
-                }
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12] font-semibold"
+                type="button"
+                onClick={handleSave}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#38D9FF] text-[#080B12] text-xs font-semibold hover:opacity-90"
               >
                 <Save className="h-3.5 w-3.5" /> Save
               </button>
@@ -412,73 +377,91 @@ export default function ForecastingPage() {
           </div>
         </PanelCard>
 
+        {/* Right: Clean Cash-Flow Trajectory */}
         <PanelCard
-          className="xl:col-span-8"
-          title="Monte Carlo Confidence Bands (P10 / P50 / P90)"
-          subtitle={`${forecast.scenarioCount} deterministic Monte Carlo paths • Seed 42026`}
+          className="xl:col-span-8 flex flex-col h-full"
+          title="Balance Projection"
+          subtitle={`Safety floor at ${formatINR(safetyFloorPaise, { compact: true })}`}
+          action={
+            <div className="flex items-center gap-3 text-[11px] font-mono">
+              <span className="text-[#FF5B70]">P10 {formatINR(finalPt?.p10Paise ?? 0, { compact: true })}</span>
+              <span className="text-[#24D6A1]">P90 {formatINR(finalPt?.p90Paise ?? 0, { compact: true })}</span>
+            </div>
+          }
+          glass
         >
-          <div className="grid grid-cols-3 gap-2.5 mb-4 text-xs">
-            <div className="surface-elevated rounded-xl p-3">
-              <div className="text-[10px] text-[var(--text-muted)]">Optimistic (P90)</div>
-              <div className="font-mono font-bold text-[#24D6A1]">{formatINR(finalPt?.p90Paise ?? 0)}</div>
+          <div className="flex-1 flex flex-col justify-between space-y-3">
+            <div className="h-72 flex-1 min-h-[260px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
+                  <XAxis dataKey="date" stroke="#64748B" fontSize={10} />
+                  <YAxis stroke="#64748B" fontSize={11} tickFormatter={(v) => `₹${(v / 100000).toFixed(1)}L`} />
+                  <Tooltip
+                    formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+                    contentStyle={{ backgroundColor: '#151B29', borderColor: 'rgba(148,163,184,0.2)', borderRadius: '10px', fontSize: '12px' }}
+                  />
+                  <ReferenceLine
+                    y={Math.round(safetyFloorPaise / 100)}
+                    stroke="#FFB547"
+                    strokeDasharray="4 4"
+                    label={{ value: 'Safety Floor', fill: '#FFB547', fontSize: 10, position: 'insideTopRight' }}
+                  />
+                  <Area type="monotone" dataKey="p90" name="Optimistic P90" stroke="#24D6A1" fill="#24D6A1" fillOpacity={0.14} />
+                  <Area type="monotone" dataKey="p10" name="Downside P10" stroke="#FF5B70" fill="#FF5B70" fillOpacity={0.12} />
+                  <Line type="monotone" dataKey="baselineP50" name="Baseline" stroke="#94A3B8" strokeWidth={1.6} strokeDasharray="5 5" dot={false} />
+                  <Line type="monotone" dataKey="p50" name="Projected P50" stroke="#38D9FF" strokeWidth={2.5} dot={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
             </div>
-            <div className="surface-elevated rounded-xl p-3">
-              <div className="text-[10px] text-[var(--text-muted)]">Median Outcome (P50)</div>
-              <div className="font-mono font-bold text-[#38D9FF]">{formatINR(finalPt?.p50Paise ?? 0)}</div>
-            </div>
-            <div className="surface-elevated rounded-xl p-3">
-              <div className="text-[10px] text-[var(--text-muted)]">Pessimistic (P10)</div>
-              <div className="font-mono font-bold text-[#FF5B70]">{formatINR(finalPt?.p10Paise ?? 0)}</div>
-            </div>
-          </div>
 
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={forecast.points.map((p) => ({
-                  date: p.date.slice(5),
-                  p10: Math.round(p.p10Paise / 100),
-                  p50: Math.round(p.p50Paise / 100),
-                  p90: Math.round(p.p90Paise / 100),
-                }))}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                <XAxis dataKey="date" stroke="#64748B" fontSize={10} />
-                <YAxis stroke="#64748B" fontSize={11} tickFormatter={(v) => `₹${(v / 100000).toFixed(1)}L`} />
-                <Tooltip formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`} contentStyle={{ backgroundColor: '#151B29', borderRadius: '10px', fontSize: '12px' }} />
-                <Area type="monotone" dataKey="p90" name="Optimistic P90" stroke="#24D6A1" fill="#24D6A1" fillOpacity={0.14} />
-                <Area type="monotone" dataKey="p10" name="Pessimistic P10" stroke="#FF5B70" fill="#FF5B70" fillOpacity={0.12} />
-                <Line type="monotone" dataKey="p50" name="Median P50" stroke="#38D9FF" strokeWidth={2.5} dot={false} />
-              </AreaChart>
-            </ResponsiveContainer>
+            <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
+                {forecast.shortageProbabilityPct > 25 ? (
+                  <AlertTriangle className="h-3.5 w-3.5 text-[#FF5B70] shrink-0" />
+                ) : (
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#24D6A1] shrink-0" />
+                )}
+                {forecast.shortageDate
+                  ? `Watch: P10 dips below safety floor around ${forecast.shortageDate}.`
+                  : `Balance remains safely above ${formatINR(safetyFloorPaise, { compact: true })} over ${horizonDays} days.`}
+              </span>
+            </div>
           </div>
         </PanelCard>
       </div>
 
-      {/* Saved Scenarios Comparison */}
-      <PanelCard title="Saved Scenario Comparisons" subtitle="Compare deterministic simulation snapshots side-by-side">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {savedSimulations.map((sim) => (
-            <div key={sim.id} className="rounded-xl surface-elevated p-3.5 text-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">{sim.name}</span>
-                <StatusPill variant={sim.shortageProbabilityPct > 25 ? 'danger' : 'success'}>
-                  {sim.shortageProbabilityPct}% risk
-                </StatusPill>
+      {/* User-Saved Snapshots (Only appears when the user saves scenarios) */}
+      {snapshots.length > 0 && (
+        <PanelCard title="Saved Comparisons" subtitle="Scenarios you saved in this session">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {snapshots.map((snap) => (
+              <div key={snap.id} className="rounded-xl surface-elevated p-3 text-xs space-y-2 border border-[var(--border-subtle)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold truncate">{snap.name}</span>
+                  <StatusPill variant={snap.riskPct > 25 ? 'danger' : 'success'}>{snap.riskPct}% risk</StatusPill>
+                </div>
+                <div className="flex items-center justify-between font-mono text-[11px]">
+                  <span className="text-[#38D9FF]">P50 {formatINR(snap.p50Paise, { compact: true })}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHorizonDays(snap.horizonDays);
+                      setRevenueChangePct(snap.revenueChangePct);
+                      setExpenseIncreasePct(snap.expenseIncreasePct);
+                      setUnexpectedExpenseRupees(snap.unexpectedExpenseRupees);
+                      setScenarioName(snap.name);
+                    }}
+                    className="font-sans text-[#38D9FF] hover:underline font-medium"
+                  >
+                    Load →
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                <div>P10: <strong className="font-mono text-[#FF5B70]">{formatINR(sim.pessimisticOutcomePaise, { compact: true })}</strong></div>
-                <div>P50: <strong className="font-mono text-[#38D9FF]">{formatINR(sim.medianOutcomePaise, { compact: true })}</strong></div>
-                <div>P90: <strong className="font-mono text-[#24D6A1]">{formatINR(sim.optimisticOutcomePaise, { compact: true })}</strong></div>
-              </div>
-              <div className="text-[10px] text-[var(--text-muted)]">
-                Rev {sim.revenueChangePct}% • Exp +{sim.expenseIncreasePct}% • Delay {sim.customerDelayDays}d
-              </div>
-            </div>
-          ))}
-        </div>
-      </PanelCard>
+            ))}
+          </div>
+        </PanelCard>
+      )}
     </div>
   );
 }
-
