@@ -389,54 +389,314 @@ export default function AgentsObservatoryPage() {
     };
   };
 
+  const handleNodePointerDown = (e: React.PointerEvent<SVGGElement>, agentId: string) => {
+    e.stopPropagation();
+    const pos = positions[agentId] ?? DEFAULT_AGENTS[agentId];
+    if (!pos) return;
+    const svgPt = toSvgPoint(e.clientX, e.clientY);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDraggingId(agentId);
+    dragStateRef.current = {
+      agentId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      offsetX: svgPt.x - pos.x,
+      offsetY: svgPt.y - pos.y,
+      moved: false,
+    };
+  };
+
+  const handleNodePointerMove = (e: React.PointerEvent<SVGGElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag) return;
+    const dist = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
+    if (dist > 4) drag.moved = true;
+    const svgPt = toSvgPoint(e.clientX, e.clientY);
+    const minX = nodeW / 2 + 8;
+    const maxX = svgW - nodeW / 2 - 8;
+    const minY = nodeH / 2 + 34;
+    const maxY = svgH - nodeH / 2 - 10;
+    const nextX = Math.max(minX, Math.min(maxX, svgPt.x - drag.offsetX));
+    const nextY = Math.max(minY, Math.min(maxY, svgPt.y - drag.offsetY));
+
+    setPositions((prev) => ({
+      ...prev,
+      [drag.agentId]: { x: nextX, y: nextY },
+    }));
+  };
+
+  const handleNodePointerUp = (e: React.PointerEvent<SVGGElement>, agentId: string) => {
+    const drag = dragStateRef.current;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setDraggingId(null);
+    dragStateRef.current = null;
+    if (drag && !drag.moved) {
+      setSelectedAgentId((cur) => (cur === agentId ? null : agentId));
+    }
+  };
+
+  const hasCustomLayout = useMemo(
+    () =>
+      Object.entries(DEFAULT_AGENTS).some(([id, def]) => {
+        const cur = positions[id];
+        return cur && (Math.abs(cur.x - def.x) > 1 || Math.abs(cur.y - def.y) > 1);
+      }),
+    [positions]
+  );
+
+  const orderedAgents = useMemo(() => {
+    return [...agents]
+      .filter((ag) => activeSet.has(ag.agentId))
+      .sort((a, b) => (DEFAULT_AGENTS[a.agentId]?.stage ?? 9) - (DEFAULT_AGENTS[b.agentId]?.stage ?? 9));
+  }, [agents, activeSet]);
+
+  const selectedAgent = selectedAgentId
+    ? agents.find((a) => a.agentId === selectedAgentId) ?? null
+    : null;
+  const selectedMeta = selectedAgentId ? DEFAULT_AGENTS[selectedAgentId] ?? null : null;
+
+  const upstreamAgents = useMemo(() => {
+    if (!selectedAgentId) return [];
+    return agents.filter((a) => a.connectedTo.includes(selectedAgentId));
+  }, [agents, selectedAgentId]);
+
+  const totalRuns = agents.reduce((sum, a) => sum + a.successfulExecutions, 0);
+
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col min-h-[calc(100vh-7.5rem)] space-y-4">
+      {/* Header + Flow View Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">AI Agent Observatory</h1>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            9 specialized financial intelligence agents, live topology graph & execution traces
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <StatusPill variant="info">Live Agent Runtime</StatusPill>
-          <button
-            onClick={simulatePipelineRun}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12] text-xs font-semibold"
-          >
-            <Play className="h-3.5 w-3.5" /> Trigger Agent Event Trace
-          </button>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">AI Agents</h1>
+
+        <div className="flex items-center gap-1 p-1 rounded-xl surface-elevated border border-[var(--border-subtle)] text-xs">
+          {(Object.keys(FLOW_VIEWS) as FlowViewId[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSelectedView(id)}
+              className={`px-2.5 py-1.5 rounded-lg font-medium transition-colors ${
+                selectedView === id
+                  ? 'bg-[#5378FF] text-white'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {FLOW_VIEWS[id].label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Interactive Agent Network Graph */}
-      <PanelCard
-        title="Agent Communication Network"
-        subtitle="Click any agent node to inspect its input event, processing steps, confidence & output payload"
-        glass
-      >
-        <div className="overflow-x-auto">
-          <svg viewBox="0 0 840 310" className="w-full min-w-[680px] h-72">
-            {/* Edges */}
-            {agents.map((ag) => {
-              const from = AGENT_POSITIONS[ag.agentId];
-              if (!from) return null;
-              return ag.connectedTo.map((targetId) => {
-                const to = AGENT_POSITIONS[targetId];
-                if (!to) return null;
-                const isSelectedEdge =
-                  selectedAgent?.agentId === ag.agentId || selectedAgent?.agentId === targetId;
+      {/* Stretched Split View: Movable Static Flow Canvas + Rich Detailed Sidebar */}
+      <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <PanelCard
+          className="xl:col-span-8 flex flex-col h-full"
+          title="Agent Flow"
+          subtitle="Drag boxes to arrange • Click any box to view full explanation & summary"
+          action={
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1 text-[#38D9FF]">
+                <GripHorizontal className="h-3.5 w-3.5" /> Movable
+              </span>
+              <span>Runs: {totalRuns}</span>
+            </div>
+          }
+          glass
+        >
+          <div className="flex-1 flex flex-col justify-between space-y-3">
+            <div className="relative flex-1 flex items-center overflow-x-auto">
+              <svg
+                ref={svgRef}
+                viewBox={`0 0 ${svgW} ${svgH}`}
+                className="w-full min-w-[740px] h-full min-h-[430px] select-none"
+              >
+                <defs>
+                  <marker
+                    id="agent-arrow"
+                    viewBox="0 0 10 10"
+                    refX="8"
+                    refY="5"
+                    markerWidth="5.5"
+                    markerHeight="5.5"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B" />
+                  </marker>
+                </defs>
+
+                {!hasCustomLayout &&
+                  [
+                    { label: '1. INGEST', x: 124 },
+                    { label: '2. CHECKS', x: 362 },
+                    { label: '3. FORECAST', x: 600 },
+                    { label: '4. SUMMARY', x: 838 },
+                  ].map((col) => (
+                    <text
+                      key={col.label}
+                      x={col.x}
+                      y={22}
+                      textAnchor="middle"
+                      fill="#38D9FF"
+                      fontSize="10.5"
+                      fontWeight="700"
+                    >
+                      {col.label}
+                    </text>
+                  ))}
+
+                {/* Dynamic Orientation Connections */}
+                {agents.map((ag) => {
+                  const fromPos = positions[ag.agentId] ?? DEFAULT_AGENTS[ag.agentId];
+                  const fromMeta = DEFAULT_AGENTS[ag.agentId];
+                  if (!fromPos || !fromMeta) return null;
+
+                  return ag.connectedTo.map((targetId) => {
+                    const toPos = positions[targetId] ?? DEFAULT_AGENTS[targetId];
+                    if (!toPos) return null;
+
+                    const dx = toPos.x - fromPos.x;
+                    const dy = toPos.y - fromPos.y;
+                    let pathD = '';
+
+                    if (Math.abs(dx) >= Math.abs(dy)) {
+                      const sx = dx >= 0 ? fromPos.x + nodeW / 2 : fromPos.x - nodeW / 2;
+                      const tx = dx >= 0 ? toPos.x - nodeW / 2 : toPos.x + nodeW / 2;
+                      pathD = hLink({ source: [sx, fromPos.y], target: [tx, toPos.y] }) || '';
+                    } else {
+                      const sy = dy >= 0 ? fromPos.y + nodeH / 2 : fromPos.y - nodeH / 2;
+                      const ty = dy >= 0 ? toPos.y - nodeH / 2 : toPos.y + nodeH / 2;
+                      pathD = vLink({ source: [fromPos.x, sy], target: [toPos.x, ty] }) || '';
+                    }
+
+                    const inView = activeSet.has(ag.agentId) && activeSet.has(targetId);
+                    const touchesSelected =
+                      selectedAgentId === ag.agentId || selectedAgentId === targetId;
+
+                    return (
+                      <path
+                        key={`${ag.agentId}-${targetId}`}
+                        d={pathD}
+                        fill="none"
+                        stroke={touchesSelected ? '#38D9FF' : inView ? fromMeta.color : 'rgba(148,163,184,0.22)'}
+                        strokeWidth={touchesSelected ? 2.4 : inView ? 1.7 : 1.1}
+                        strokeOpacity={touchesSelected ? 0.95 : inView ? 0.52 : 0.16}
+                        markerEnd={inView ? 'url(#agent-arrow)' : undefined}
+                      />
+                    );
+                  });
+                })}
+
+                {/* Movable Agent Boxes */}
+                {agents.map((ag) => {
+                  const meta = DEFAULT_AGENTS[ag.agentId];
+                  const pos = positions[ag.agentId] ?? meta;
+                  if (!meta || !pos) return null;
+
+                  const inView = activeSet.has(ag.agentId);
+                  const isSel = selectedAgentId === ag.agentId;
+                  const isDrag = draggingId === ag.agentId;
+
+                  const borderColor = isDrag || isSel ? '#38D9FF' : ag.status === 'failed' ? '#FF5B70' : meta.color;
+
+                  const badgeText = ag.status.toUpperCase();
+                  const badgeBg =
+                    ag.status === 'failed'
+                      ? 'rgba(255,91,112,0.22)'
+                      : ag.status === 'completed'
+                        ? 'rgba(36,214,161,0.18)'
+                        : ag.status === 'processing'
+                          ? 'rgba(56,217,255,0.2)'
+                          : ag.status === 'waiting'
+                            ? 'rgba(255,181,71,0.2)'
+                            : 'rgba(148,163,184,0.16)';
+                  const badgeColor =
+                    ag.status === 'failed'
+                      ? '#FF5B70'
+                      : ag.status === 'completed'
+                        ? '#24D6A1'
+                        : ag.status === 'processing'
+                          ? '#38D9FF'
+                          : ag.status === 'waiting'
+                            ? '#FFB547'
+                            : '#94A3B8';
+
+                  const left = pos.x - nodeW / 2;
+                  const top = pos.y - nodeH / 2;
+
+                  const metricLine = ag.avgExecutionMs > 0
+                    ? `${ag.successfulExecutions} runs • ${ag.avgExecutionMs}ms • ${ag.confidencePct}%`
+                    : `${ag.successfulExecutions} runs • ${ag.confidencePct}% confidence`;
+
+                  return (
+                    <g
+                      key={ag.agentId}
+                      onPointerDown={(e) => handleNodePointerDown(e, ag.agentId)}
+                      onPointerMove={handleNodePointerMove}
+                      onPointerUp={(e) => handleNodePointerUp(e, ag.agentId)}
+                      className="touch-none cursor-grab active:cursor-grabbing"
+                      style={{ opacity: inView || isSel ? 1 : 0.38 }}
+                    >
+                      <rect
+                        x={left}
+                        y={top}
+                        width={nodeW}
+                        height={nodeH}
+                        rx={12}
+                        fill={isDrag ? '#1E293B' : isSel ? '#192338' : '#151B29'}
+                        stroke={borderColor}
+                        strokeWidth={isDrag || isSel ? 2.2 : 1.3}
+                      />
+
+                      <circle cx={left + 14} cy={top + 21} r={4.2} fill={badgeColor} />
+                      <text x={left + 24} y={top + 25} fill="#F1F5F9" fontSize="11.5" fontWeight="700">
+                        {meta.name}
+                      </text>
+
+                      <rect x={left + nodeW - 72} y={top + 11} width={64} height={16} rx={8} fill={badgeBg} />
+                      <text
+                        x={left + nodeW - 40}
+                        y={top + 21.5}
+                        textAnchor="middle"
+                        fill={badgeColor}
+                        fontSize="7.2"
+                        fontWeight="700"
+                      >
+                        {badgeText}
+                      </text>
+
+                      <text x={left + 14} y={top + 44} fill="#94A3B8" fontSize="9.6">
+                        {meta.role}
+                      </text>
+
+                      <text x={left + 14} y={top + nodeH - 13} fill="#CBD5E1" fontSize="9" fontFamily="monospace">
+                        {metricLine}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            {/* Stage Counts Bar */}
+            <div className="pt-3 border-t border-[var(--border-subtle)] grid grid-cols-4 gap-3 text-[11px]">
+              {[
+                { stage: 1, label: '1. Ingest' },
+                { stage: 2, label: '2. Checks' },
+                { stage: 3, label: '3. Forecast' },
+                { stage: 4, label: '4. Summary' },
+              ].map((s) => {
+                const count = orderedAgents.filter((ag) => (DEFAULT_AGENTS[ag.agentId]?.stage ?? 0) === s.stage).length;
                 return (
-                  <line
-                    key={`${ag.agentId}-${targetId}`}
-                    x1={from.x}
-                    y1={from.y}
-                    x2={to.x}
-                    y2={to.y}
-                    stroke={isSelectedEdge ? '#38D9FF' : 'rgba(148,163,184,0.22)'}
-                    strokeWidth={isSelectedEdge ? 2.2 : 1.3}
-                    strokeDasharray={ag.status === 'processing' ? '5 4' : undefined}
-                  />
+                  <div key={s.stage} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[var(--text-primary)] font-medium">{s.label}</span>
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]">{count}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                      <div className={`h-full rounded-full ${count > 0 ? 'bg-[#38D9FF] w-full' : 'w-0'}`} />
+                    </div>
+                  </div>
                 );
               });
             })}
