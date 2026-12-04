@@ -4,18 +4,108 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
+  BookOpen,
+  CheckCircle2,
+  Coins,
+  Crown,
   Flame,
+  Gamepad2,
   Lock,
+  PiggyBank,
+  Rocket,
   Send,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
-  Wallet,
+  Star,
+  Trophy,
+  Utensils,
+  Zap,
 } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
-import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
+import { AnimatedINR, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateTime, formatINR } from '@/lib/format';
+
+interface QuizCard {
+  id: string;
+  tag: string;
+  question: string;
+  options: { label: string; badge: string }[];
+  correctIdx: number;
+  rewardXp: number;
+  funFact: string;
+}
+
+const KID_QUIZZES: QuizCard[] = [
+  {
+    id: 'birthday_cash',
+    tag: 'Needs vs Wants',
+    question: 'You got ₹500 birthday cash! What grows your Goal Rocket fastest?',
+    options: [
+      { label: 'Spend all ₹500 on snacks today', badge: 'Instant gone' },
+      { label: 'Save ₹250 in Goal Jar + enjoy ₹250', badge: 'Balanced!' },
+      { label: 'Lose it on random mystery boxes', badge: 'Risky' },
+    ],
+    correctIdx: 1,
+    rewardXp: 80,
+    funFact: 'Splitting half to your Goal Vault keeps fun today while getting you closer to big rewards!',
+  },
+  {
+    id: 'daily_snack_math',
+    tag: 'Money Math',
+    question: 'If you skip 1 ₹50 impulse snack every week for 10 weeks, how much do you save?',
+    options: [
+      { label: '₹250', badge: 'Too low' },
+      { label: '₹500 extra coins!', badge: 'Spot on' },
+      { label: '₹100', badge: 'Try again' },
+    ],
+    correctIdx: 1,
+    rewardXp: 75,
+    funFact: 'Tiny weekly wins add up fast — ₹50 × 10 weeks = ₹500 toward headphones or sports gear!',
+  },
+  {
+    id: 'cool_off_24h',
+    tag: 'Super Habit',
+    question: 'You see a cool ₹1,200 toy online. What is the FinMaster superpower?',
+    options: [
+      { label: 'Wait 24 hours before deciding', badge: 'Pro move' },
+      { label: 'Tap Buy Now right away', badge: 'Impulse' },
+      { label: 'Spend lunch money', badge: 'Uh oh' },
+    ],
+    correctIdx: 0,
+    rewardXp: 90,
+    funFact: 'Waiting 24 hours beats impulse tricks — half the time you realize you want your big goal more!',
+  },
+  {
+    id: 'rule_50_30_20',
+    tag: 'Magic Split',
+    question: 'When splitting pocket money, what is the Golden Savings Rule?',
+    options: [
+      { label: 'Save first, spend what is left', badge: 'Smart!' },
+      { label: 'Spend everything, save zero', badge: 'Empty jar' },
+      { label: 'Borrow from next month', badge: 'Debt trap' },
+    ],
+    correctIdx: 0,
+    rewardXp: 85,
+    funFact: 'Pay your Future Self first! Locking savings first protects your Goal Rocket every month.',
+  },
+];
+
+const BUDDIES = [
+  { id: 'fox', label: 'FinFox', symbol: '🦊' },
+  { id: 'astro', label: 'Astro', symbol: '🚀' },
+  { id: 'lion', label: 'Leo', symbol: '🦁' },
+  { id: 'panda', label: 'Poko', symbol: '🐼' },
+];
+
+const LEVEL_TITLES = ['Coin Rookie', 'Piggy Scout', 'Smart Ninja', 'Rocket Saver', 'Money Legend'];
+
+const EXPENSE_STYLE = [
+  { key: 'Books', label: 'Books & School', color: '#38D9FF', emoji: '📚', tip: 'Brain boosts unlock extra Smart XP!' },
+  { key: 'Snacks', label: 'Treats & Hangouts', color: '#FF5B70', emoji: '🍕', tip: 'Swapping 1 treat/week boosts savings fast.' },
+  { key: 'Fun', label: 'Games & Sports', color: '#FFB547', emoji: '⚽', tip: 'Great balance between fun & fitness!' },
+  { key: 'Saved', label: 'Saved Coins', color: '#24D6A1', emoji: '🏦', tip: 'Awesome! Saved coins power up your Goal Rocket.' },
+];
 
 export default function ChildFamilyPage() {
   const { family, approvals, transactions, submitChildPurchaseRequest } = useFinNexusStore();
@@ -24,10 +114,21 @@ export default function ChildFamilyPage() {
   const [selectedTeenId, setSelectedTeenId] = useState(teens[0]?.id || 'user_teen_01');
   const selectedTeen = teens.find((t) => t.id === selectedTeenId) ?? teens[0];
 
-  // Request Parent Approval state
+  const [buddyId, setBuddyId] = useState('fox');
+  const [selectedExpKey, setSelectedExpKey] = useState<string>('Saved');
+  const [snackSkipBonus, setSnackSkipBonus] = useState(0);
+
+  // Interactive Missions, Quiz Arcade & Goal Rocket
+  const [claimedQuestsByTeen, setClaimedQuestsByTeen] = useState<Record<string, string[]>>({});
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizAnswersByTeen, setQuizAnswersByTeen] = useState<Record<string, Record<string, number>>>({});
+  const [jarSavedByTeen, setJarSavedByTeen] = useState<Record<string, number>>({});
+  const [goalChoice, setGoalChoice] = useState<'Headphones' | 'Coding Kit' | 'Bicycle'>('Coding Kit');
+
+  // Parent Ask form
   const [reqMerchant, setReqMerchant] = useState('');
   const [reqCategory, setReqCategory] = useState('Education');
-  const [reqAmountRupees, setReqAmountRupees] = useState('950');
+  const [reqAmountRupees, setReqAmountRupees] = useState('650');
   const [reqReason, setReqReason] = useState('');
 
   // Coach chat
