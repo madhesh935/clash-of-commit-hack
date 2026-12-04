@@ -570,77 +570,136 @@ export default function ReportsPage() {
               <div className="text-[11px] text-[var(--text-muted)]">
                 Format: <strong className="text-[var(--text-primary)]">CSV / PDF</strong>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={() => handleDownloadCsv(activeReport)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-elevated text-[11px] font-semibold text-[#38D9FF] hover:border-[#38D9FF]/40 border border-[var(--border-subtle)]"
+              >
+                <Download className="h-3 w-3" /> Quick Export
+              </button>
+            </div>
           </div>
         </PanelCard>
 
-        <div className="xl:col-span-5 space-y-4">
-          <PanelCard
-            title="Bilingual Report Preview"
-            subtitle={previewReport.title}
-            action={
-              <select
-                value={bilingualLang}
-                onChange={(e) => setBilingualLang(e.target.value as typeof bilingualLang)}
-                className="rounded-lg surface-elevated px-2.5 py-1 text-xs"
-              >
-                <option value="English">English</option>
-                <option value="Tamil">English + தமிழ்</option>
-                <option value="Hindi">English + हिन्दी</option>
-              </select>
-            }
-          >
-            <div className="rounded-xl surface-elevated p-4 text-xs space-y-2">
-              <div className="font-semibold text-sm">{previewReport.title} — Executive Summary</div>
-              <p className="text-[var(--text-secondary)]">
-                {LIVE
-                  ? liveSummary[bilingualLang]
-                  : bilingualLang === 'Tamil'
-                  ? 'மொத்த நிகர மதிப்பு: ₹23.40L • மாதாந்திர சேமிப்பு: ₹42,000 (31%). வணிக இருப்பு: ₹8,40,000.'
-                  : bilingualLang === 'Hindi'
-                  ? 'कुल नेट वर्थ: ₹23.40L • मासिक बचत: ₹42,000 (31%). व्यवसाय नकदी: ₹8,40,000.'
-                  : 'Total Net Worth: ₹23,40,000 • Personal Monthly Savings: ₹42,000 (31% rate) • Business Cash: ₹8,40,000.'}
-              </p>
-              <div className="pt-2 border-t border-[var(--border-subtle)] flex justify-between font-mono text-[11px]">
-                <span>Tracked Ledger Volume</span>
-                <span>{formatINR(transactions.reduce((s, t) => s + t.amountPaise, 0))}</span>
+        {/* Right: Statement Letterhead Preview Sheet */}
+        <PanelCard className="xl:col-span-8 flex flex-col h-full" glass>
+          <div className="flex-1 flex flex-col">
+            {/* Document Letterhead */}
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+              <div>
+                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-[var(--text-muted)]">
+                  <span>FINNEXUS STATEMENT</span>
+                  <span>•</span>
+                  <span style={{ color: accent }}>{portalSummary.meta.label}</span>
+                  <span>•</span>
+                  <span>04 DEC 2026</span>
+                </div>
+                <h2 className="text-base sm:text-lg font-bold tracking-tight mt-1 text-[var(--text-primary)]">
+                  {activeReport.title}
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">{activeReport.desc}</p>
               </div>
-            </div>
-          </PanelCard>
 
-          <PanelCard title="External Sharing & Sync Status" subtitle="Connection states for export destinations">
-            <div className="space-y-2.5 text-xs">
-              <div className="rounded-xl surface-elevated p-3 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold">Google Sheets Export Sync</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">OAuth sheet scope required before live sync</div>
-                </div>
-                <StatusPill variant="neutral">Disconnected</StatusPill>
-              </div>
-              <div className="rounded-xl surface-elevated p-3 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold">WhatsApp Summary Sharing</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">Requires explicit opt-in consent & Business API key</div>
-                </div>
-                <StatusPill variant="warning">Permission Required</StatusPill>
-              </div>
-              <div className="rounded-xl surface-elevated p-3 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold flex items-center gap-1.5">
-                    <Share2 className="h-3.5 w-3.5 text-[#38D9FF]" /> Advisor Read-Only Snapshot
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)]">Generates local read-only CSV packet</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center rounded-lg surface-elevated p-0.5 text-[11px] border border-[var(--border-subtle)]">
+                  {(['English', 'Tamil', 'Hindi'] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setBilingualLang(lang)}
+                      className={`px-2 py-1 rounded-md font-medium ${
+                        bilingualLang === lang ? 'bg-[#5378FF] text-white' : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {lang === 'Tamil' ? 'தமிழ்' : lang === 'Hindi' ? 'हिन्दी' : 'EN'}
+                    </button>
+                  ))}
                 </div>
                 <button
-                  onClick={() => handleDownloadReportCsv('advisor_snapshot')}
-                  className="px-2.5 py-1 rounded-lg bg-[#38D9FF] text-[#080B12] font-semibold text-[11px]"
+                  type="button"
+                  onClick={handlePrintPdf}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-elevated text-xs font-medium hover:border-[#38D9FF]/40"
                 >
-                  Export Packet
+                  <Printer className="h-3.5 w-3.5" /> Print / PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadCsv(activeReport)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12] text-xs font-semibold hover:opacity-90"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download CSV
                 </button>
               </div>
             </div>
-          </PanelCard>
-        </div>
+
+            {/* Narrative Callout */}
+            <div
+              className="my-4 rounded-xl bg-[var(--bg-primary)]/55 px-3.5 py-3 text-xs space-y-1 border border-[var(--border-subtle)]"
+              style={{ borderLeftWidth: '3px', borderLeftColor: accent }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold flex items-center gap-1.5 text-[var(--text-primary)]">
+                  <FileText className="h-3.5 w-3.5" style={{ color: accent }} /> Summary Note ({bilingualLang})
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#24D6A1]">
+                  <Check className="h-3 w-3" /> {portalSummary.meta.label} Scope
+                </span>
+              </div>
+              <p className="text-[var(--text-secondary)] leading-relaxed">
+                {portalSummary.summaryText[bilingualLang]}
+              </p>
+            </div>
+
+            {/* Statement Rows Preview */}
+            <div className="flex-1 flex flex-col">
+              <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/35 flex-1">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[var(--surface-2)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <tr>
+                      {activeReport.headers.map((h) => (
+                        <th key={h} className="py-2.5 px-3 font-semibold whitespace-nowrap">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {activeReport.rows.slice(0, 6).map((row, idx) => (
+                      <tr key={idx} className="hover:bg-[var(--surface-2)]/50">
+                        {row.map((cell, cIdx) => (
+                          <td key={cIdx} className="py-2.5 px-3 whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                    {activeReport.rows.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={activeReport.headers.length}
+                          className="py-8 px-3 text-center text-[var(--text-muted)]"
+                        >
+                          No records found for this report in the {portalSummary.meta.label} portal.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Pinned Document Footer matching Left Sidebar Bottom */}
+            <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+              <span>
+                Showing <strong className="font-mono text-[var(--text-primary)]">{Math.min(6, activeReport.rows.length)}</strong> of{' '}
+                <strong className="font-mono text-[var(--text-primary)]">{activeReport.rows.length}</strong> records
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#24D6A1]">
+                <ShieldCheck className="h-3.5 w-3.5" /> Ready for CSV download or PDF print
+              </span>
+            </div>
+          </div>
+        </PanelCard>
       </div>
     </div>
   );
