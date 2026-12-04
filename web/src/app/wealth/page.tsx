@@ -2,12 +2,13 @@
 
 import React, { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Calculator, Layers, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Calculator, TrendingUp } from 'lucide-react';
 import {
-  Area,
-  AreaChart,
+  Bar,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -16,7 +17,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
-import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
+import { AnimatedINR, MetricKpiCard, PanelCard } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
 import { calculateSipProjection } from '@/services/analytics/monteCarlo';
 
@@ -31,14 +32,10 @@ function WealthContent() {
 
   const { investments, loans, accounts } = useFinNexusStore();
 
-  // SIP Simulator inputs
   const [sipMonthlyRupees, setSipMonthlyRupees] = useState(30000);
   const [sipYears, setSipYears] = useState(12);
   const [sipReturnPct, setSipReturnPct] = useState(12);
-  const [sipInflationPct, setSipInflationPct] = useState(6);
 
-  // Refinance & Eligibility user inputs
-  const [refinanceRate, setRefinanceRate] = useState(7.95);
   const [eligIncomeRupees, setEligIncomeRupees] = useState(110000);
   const [eligExistingEmiRupees, setEligExistingEmiRupees] = useState(38400);
   const [eligTenureYears, setEligTenureYears] = useState(15);
@@ -71,18 +68,32 @@ function WealthContent() {
     }));
   }, [investments]);
 
+  const equityPct = assetAllocation.find((a) => a.name === 'Equity')?.pct ?? 0;
+
   const sipProjection = useMemo(
-    () => calculateSipProjection(sipMonthlyRupees * 100, sipYears, sipReturnPct, sipInflationPct),
-    [sipMonthlyRupees, sipYears, sipReturnPct, sipInflationPct]
+    () => calculateSipProjection(sipMonthlyRupees * 100, sipYears, sipReturnPct, 6),
+    [sipMonthlyRupees, sipYears, sipReturnPct]
   );
 
   const finalSipPoint = sipProjection[sipProjection.length - 1];
+  const investedPaise = finalSipPoint?.investedPaise ?? 0;
+  const nominalPaise = finalSipPoint?.nominalValuePaise ?? 0;
+  const gainPaise = Math.max(0, nominalPaise - investedPaise);
+  const sipChartData = sipProjection.map((p) => {
+    const invested = Math.round(p.investedPaise / 100);
+    const nominal = Math.round(p.nominalValuePaise / 100);
+    return {
+      year: `Yr ${p.year}`,
+      invested,
+      gains: Math.max(0, nominal - invested),
+      real: Math.round(p.inflationAdjustedPaise / 100),
+    };
+  });
 
   const personalIncomePaise = accounts.find((a) => a.id === 'acc_personal_01')?.monthlyInflowPaise ?? 11_000_000;
   const totalEmiPaise = loans.reduce((s, l) => s + l.emiPaise, 0);
   const emiToIncomePct = (totalEmiPaise / Math.max(1, personalIncomePaise)) * 100;
 
-  // Loan Eligibility estimate based purely on user-entered FOIR (50% max obligation ratio)
   const maxSafeEmi = Math.max(0, eligIncomeRupees * 0.5 - eligExistingEmiRupees);
   const monthlyRate = 0.0875 / 12;
   const months = eligTenureYears * 12;
@@ -91,23 +102,11 @@ function WealthContent() {
       ? Math.round((maxSafeEmi * (Math.pow(1 + monthlyRate, months) - 1)) / (monthlyRate * Math.pow(1 + monthlyRate, months)))
       : 0;
 
-  // Refinance savings on Home Loan
-  const homeLoan = loans[0];
-  const refiMonthlySavingsPaise = useMemo(() => {
-    if (!homeLoan) return 0;
-    const rNew = refinanceRate / 100 / 12;
-    const n = homeLoan.remainingMonths;
-    const newEmi =
-      (homeLoan.outstandingPrincipalPaise * rNew * Math.pow(1 + rNew, n)) /
-      (Math.pow(1 + rNew, n) - 1);
-    return Math.round(homeLoan.emiPaise - newEmi);
-  }, [homeLoan, refinanceRate]);
-
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Wealth & Investment Intelligence</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Wealth & Investments</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
             Portfolio distribution across 8 Indian asset buckets, SIP overlap detection, simulator & debt optimizer
           </p>
