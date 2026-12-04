@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Cpu, RotateCcw, Save } from 'lucide-react';
+import { AlertTriangle, Cpu, Minus, Plus, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import {
   Area,
-  AreaChart,
   CartesianGrid,
+  ComposedChart,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -17,20 +18,55 @@ import { MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrim
 import { formatINR } from '@/lib/format';
 import { runDeterministicMonteCarlo } from '@/services/analytics/monteCarlo';
 
+interface SavedSnapshot {
+  id: string;
+  name: string;
+  horizonDays: number;
+  revenueChangePct: number;
+  expenseIncreasePct: number;
+  unexpectedExpenseRupees: number;
+  p10Paise: number;
+  p50Paise: number;
+  p90Paise: number;
+  riskPct: number;
+}
+
 export default function ForecastingPage() {
-  const { accounts, savedSimulations, saveSimulation } = useFinNexusStore();
+  const { accounts, saveSimulation } = useFinNexusStore();
 
   const [accountId, setAccountId] = useState('acc_business_01');
   const [horizonDays, setHorizonDays] = useState(60);
   const [revenueChangePct, setRevenueChangePct] = useState(0);
   const [expenseIncreasePct, setExpenseIncreasePct] = useState(0);
-  const [customerDelayDays, setCustomerDelayDays] = useState(12);
-  const [inventoryCostChangePct, setInventoryCostChangePct] = useState(5);
-  const [monthlyInvestmentRupees, setMonthlyInvestmentRupees] = useState(30000);
   const [unexpectedExpenseRupees, setUnexpectedExpenseRupees] = useState(0);
-  const [scenarioName, setScenarioName] = useState('Custom Q1 Stress Test');
+  const [scenarioName, setScenarioName] = useState('Baseline Plan');
+  const [snapshots, setSnapshots] = useState<SavedSnapshot[]>([]);
 
   const selectedAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  const resolvedAccountId = selectedAccount?.id ?? 'acc_business_01';
+  const startBalPaise = selectedAccount?.balancePaise ?? 84_000_000;
+  const baseInflowPaise = selectedAccount?.monthlyInflowPaise ?? 62_500_000;
+  const baseOutflowPaise = selectedAccount?.monthlyOutflowPaise ?? 47_200_000;
+  const safetyFloorPaise = resolvedAccountId === 'acc_business_01' ? 15_000_000 : 5_000_000;
+
+  const baselineForecast = useMemo(
+    () =>
+      runDeterministicMonteCarlo({
+        accountId: resolvedAccountId,
+        startingBalancePaise: startBalPaise,
+        baseMonthlyIncomePaise: baseInflowPaise,
+        baseMonthlyExpensePaise: baseOutflowPaise,
+        horizonDays,
+        revenueChangePct: 0,
+        expenseIncreasePct: 0,
+        customerDelayDays: 0,
+        inventoryCostChangePct: 0,
+        monthlyInvestmentPaise: 0,
+        unexpectedExpensePaise: 0,
+        seed: 42026,
+      }),
+    [resolvedAccountId, startBalPaise, baseInflowPaise, baseOutflowPaise, horizonDays]
+  );
 
   const forecast = useMemo(
     () =>
