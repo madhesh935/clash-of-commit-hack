@@ -71,49 +71,96 @@ export default function ForecastingPage() {
   const forecast = useMemo(
     () =>
       runDeterministicMonteCarlo({
-        accountId: selectedAccount?.id ?? 'acc_business_01',
-        startingBalancePaise: selectedAccount?.balancePaise ?? 84_000_000,
-        baseMonthlyIncomePaise: selectedAccount?.monthlyInflowPaise ?? 62_500_000,
-        baseMonthlyExpensePaise: selectedAccount?.monthlyOutflowPaise ?? 47_200_000,
+        accountId: resolvedAccountId,
+        startingBalancePaise: startBalPaise,
+        baseMonthlyIncomePaise: baseInflowPaise,
+        baseMonthlyExpensePaise: baseOutflowPaise,
         horizonDays,
         revenueChangePct,
         expenseIncreasePct,
-        customerDelayDays,
-        inventoryCostChangePct,
-        monthlyInvestmentPaise: monthlyInvestmentRupees * 100,
+        customerDelayDays: 0,
+        inventoryCostChangePct: 0,
+        monthlyInvestmentPaise: 0,
         unexpectedExpensePaise: unexpectedExpenseRupees * 100,
         seed: 42026,
       }),
     [
-      selectedAccount,
+      resolvedAccountId,
+      startBalPaise,
+      baseInflowPaise,
+      baseOutflowPaise,
       horizonDays,
       revenueChangePct,
       expenseIncreasePct,
-      customerDelayDays,
-      inventoryCostChangePct,
-      monthlyInvestmentRupees,
       unexpectedExpenseRupees,
     ]
   );
 
   const finalPt = forecast.points[forecast.points.length - 1];
+  const baseFinalPt = baselineForecast.points[baselineForecast.points.length - 1];
+  const deltaVsBasePaise = (finalPt?.p50Paise ?? 0) - (baseFinalPt?.p50Paise ?? 0);
+
+  const chartData = useMemo(
+    () =>
+      forecast.points.map((p, idx) => ({
+        date: p.date.slice(5),
+        p10: Math.round(p.p10Paise / 100),
+        p50: Math.round(p.p50Paise / 100),
+        p90: Math.round(p.p90Paise / 100),
+        baselineP50: Math.round((baselineForecast.points[idx]?.p50Paise ?? p.p50Paise) / 100),
+      })),
+    [forecast.points, baselineForecast.points]
+  );
+
+  const accountBalance = (id: string, fallback: number) =>
+    accounts.find((a) => a.id === id)?.balancePaise ?? fallback;
 
   const handleReset = () => {
+    setHorizonDays(60);
     setRevenueChangePct(0);
     setExpenseIncreasePct(0);
-    setCustomerDelayDays(0);
-    setInventoryCostChangePct(0);
-    setMonthlyInvestmentRupees(30000);
     setUnexpectedExpenseRupees(0);
+    setScenarioName('Baseline Plan');
+  };
+
+  const handleSave = () => {
+    const label = scenarioName.trim() || 'Saved Plan';
+    saveSimulation({
+      name: label,
+      revenueChangePct,
+      expenseIncreasePct,
+      customerDelayDays: 0,
+      inventoryCostChangePct: 0,
+      monthlyInvestmentPaise: 0,
+      unexpectedExpensePaise: unexpectedExpenseRupees * 100,
+      medianOutcomePaise: finalPt?.p50Paise ?? 0,
+      optimisticOutcomePaise: finalPt?.p90Paise ?? 0,
+      pessimisticOutcomePaise: finalPt?.p10Paise ?? 0,
+      shortageProbabilityPct: forecast.shortageProbabilityPct,
+    });
+    setSnapshots((prev) => [
+      {
+        id: `${Date.now()}`,
+        name: label,
+        horizonDays,
+        revenueChangePct,
+        expenseIncreasePct,
+        unexpectedExpenseRupees,
+        p10Paise: finalPt?.p10Paise ?? 0,
+        p50Paise: finalPt?.p50Paise ?? 0,
+        p90Paise: finalPt?.p90Paise ?? 0,
+        riskPct: forecast.shortageProbabilityPct,
+      },
+      ...prev,
+    ]);
   };
 
   return (
     <div className="space-y-5">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Predictive Analytics & Monte Carlo Simulator
-          </h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Cash-Flow Forecasting</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
             Deterministic 500-path cash-flow fan charts (P10 / P50 / P90), shortage probability & scenario comparisons
           </p>
