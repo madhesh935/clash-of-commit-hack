@@ -454,52 +454,121 @@ export default function ReportsPage() {
     if (typeof window !== 'undefined') window.print();
   };
 
-  const handlePrintPdf = () => {
-    if (typeof window !== 'undefined') {
-      window.print();
-    }
-  };
+  const PortalIcon = portalSummary.meta.icon;
+  const accent = portalSummary.meta.accent;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Reports & Exports</h1>
-        <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-          Downloadable CSV/PDF statements, bilingual financial summaries & advisor export packets
-        </p>
+      {/* Clean Header + Context Portal Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Reports & Exports</h1>
+            <StatusPill variant="info">
+              <PortalIcon className="h-3 w-3" /> {portalSummary.meta.badge}
+            </StatusPill>
+          </div>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+            Portal-scoped CSV and printable PDF statements
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 rounded-xl surface-elevated border border-[var(--border-subtle)] text-xs">
+          {(['all', 'personal', 'family', 'business'] as AccountContext[]).map((ctx) => {
+            const active = portalFilter === ctx;
+            return (
+              <button
+                key={ctx}
+                type="button"
+                onClick={() => setPortalOverride({ base: activeContext, value: ctx })}
+                className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                  active
+                    ? 'bg-[#38D9FF] text-[#080B12] font-semibold'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {PORTAL_META[ctx].label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <PanelCard className="xl:col-span-7" title="10 Exportable Report Templates" subtitle="Generate real CSV downloads or print-ready PDF summaries">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {REPORT_TYPES.map((rep) => (
-              <div key={rep.id} className="rounded-xl surface-elevated p-3.5 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-semibold">
-                    <FileText className="h-3.5 w-3.5 text-[#38D9FF]" /> {rep.title}
-                  </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] mt-1">{rep.desc}</p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
+      {/* Top Portal Metrics Strip (Keeps Document Workspace Below Balanced) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {portalSummary.kpis.map((kpi) => (
+          <div
+            key={kpi.label}
+            className="surface-card rounded-xl px-4 py-3 border border-[var(--border-subtle)] flex items-center justify-between gap-3"
+          >
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{kpi.label}</div>
+              <div className="font-mono font-bold text-base sm:text-lg mt-0.5 text-[var(--text-primary)]">
+                {kpi.value}
+              </div>
+            </div>
+            <div
+              className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0"
+              style={{ backgroundColor: `${accent}18`, color: accent }}
+            >
+              <PortalIcon className="h-4 w-4" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Matched-Height 2-Pane Document Studio */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        {/* Left: Report Templates Sidebar */}
+        <PanelCard
+          className="xl:col-span-4 flex flex-col h-full"
+          title={`${portalSummary.meta.label} Statements`}
+          subtitle="Select a template to preview & export"
+        >
+          <div className="flex-1 flex flex-col">
+            <div className="space-y-2 flex-1">
+              {reports.map((rep) => {
+                const selected = activeReport.id === rep.id;
+                return (
                   <button
-                    onClick={() => handleDownloadReportCsv(rep.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#38D9FF] text-[#080B12] text-[11px] font-semibold"
+                    key={rep.id}
+                    type="button"
+                    onClick={() => setSelectedReportId(rep.id)}
+                    className={`w-full text-left rounded-xl p-3 border transition-all flex items-center justify-between gap-2.5 ${
+                      selected
+                        ? 'bg-[var(--surface-2)] border-[var(--border-strong)] shadow-sm'
+                        : 'bg-[var(--bg-primary)]/40 border-[var(--border-subtle)] hover:bg-[var(--surface-2)]/60'
+                    }`}
+                    style={selected ? { borderLeftWidth: '3px', borderLeftColor: accent } : undefined}
                   >
-                    <Download className="h-3 w-3" /> CSV
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <FileSpreadsheet
+                          className="h-3.5 w-3.5 shrink-0"
+                          style={{ color: selected ? accent : 'var(--text-muted)' }}
+                        />
+                        <span className="text-xs font-semibold truncate text-[var(--text-primary)]">{rep.title}</span>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)] line-clamp-1">{rep.desc}</p>
+                      <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)]">
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--surface-1)]">{rep.tag}</span>
+                        <span className="font-mono">{rep.rows.length} rows</span>
+                      </div>
+                    </div>
+                    <ChevronRight
+                      className={`h-4 w-4 shrink-0 transition-transform ${
+                        selected ? 'translate-x-0.5 text-[#38D9FF]' : 'text-[var(--text-muted)]'
+                      }`}
+                    />
                   </button>
-                  <button
-                    onClick={handlePrintPdf}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg surface-card text-[11px]"
-                  >
-                    <Printer className="h-3 w-3" /> PDF
-                  </button>
-                  <button
-                    onClick={() => setPreviewReport(rep)}
-                    className="px-2.5 py-1 rounded-lg surface-card text-[11px] text-[#38D9FF]"
-                  >
-                    Preview
-                  </button>
-                </div>
+                );
+              })}
+            </div>
+
+            {/* Pinned Left Footer matching Right Document Footer */}
+            <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
+              <div className="text-[11px] text-[var(--text-muted)]">
+                Format: <strong className="text-[var(--text-primary)]">CSV / PDF</strong>
               </div>
             ))}
           </div>
