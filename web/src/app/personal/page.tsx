@@ -1,0 +1,357 @@
+'use client';
+
+import React, { Suspense, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { BellRing, Plus, Wallet } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
+import { formatDateShort, formatINR } from '@/lib/format';
+import { SpendingHeatmapD3 } from '@/components/visualization/SpendingHeatmapD3';
+
+function PersonalContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab = searchParams.get('tab') || 'overview';
+  const setActiveTab = (tab: string) =>
+    router.replace(tab === 'overview' ? '/personal' : `/personal?tab=${tab}`, { scroll: false });
+
+  const {
+    accounts,
+    transactions,
+    budgets,
+    subscriptions,
+    setAddTxnModalOpen,
+    setAddBudgetModalOpen,
+    updateBudgetLimit,
+    toggleSubscriptionStatus,
+  } = useFinNexusStore();
+
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
+  const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
+  const [editingLimitRupees, setEditingLimitRupees] = useState('');
+
+  const personalAcc = accounts.find((a) => a.id === 'acc_personal_01');
+  const savingsAcc = accounts.find((a) => a.id === 'acc_savings_01');
+  const totalBalancePaise = (personalAcc?.balancePaise ?? 0) + (savingsAcc?.balancePaise ?? 0);
+  const monthlyIncomePaise = personalAcc?.monthlyInflowPaise ?? 11_000_000;
+  const monthlyExpensePaise = personalAcc?.monthlyOutflowPaise ?? 6_800_000;
+  const savingsRatePct = ((monthlyIncomePaise - monthlyExpensePaise) / Math.max(1, monthlyIncomePaise)) * 100;
+  const budgetTotalLimit = budgets.reduce((s, b) => s + b.limitPaise, 0);
+  const budgetTotalSpent = budgets.reduce((s, b) => s + b.spentPaise, 0);
+  const budgetUtilPct = (budgetTotalSpent / Math.max(1, budgetTotalLimit)) * 100;
+
+  const analyticsSeries = useMemo(() => {
+    if (analyticsPeriod === 'daily') {
+      return [
+        { label: 'Mon', spend: 1850 },
+        { label: 'Tue', spend: 1420 },
+        { label: 'Wed', spend: 2150 },
+        { label: 'Thu', spend: 1980 },
+        { label: 'Fri', spend: 3420 },
+        { label: 'Sat', spend: 4650 },
+        { label: 'Sun', spend: 2890 },
+      ];
+    }
+    if (analyticsPeriod === 'weekly') {
+      return [
+        { label: 'Week 1', spend: 19200 },
+        { label: 'Week 2', spend: 15800 },
+        { label: 'Week 3', spend: 17400 },
+        { label: 'Week 4', spend: 15600 },
+      ];
+    }
+    return budgets.map((b) => ({
+      label: b.category.split(' ')[0],
+      spend: Math.round(b.spentPaise / 100),
+    }));
+  }, [analyticsPeriod, budgets]);
+
+  const merchantSpend = useMemo(() => {
+    const map = new Map<string, number>();
+    transactions
+      .filter((t) => t.type === 'debit')
+      .forEach((t) => map.set(t.merchant, (map.get(t.merchant) ?? 0) + t.amountPaise));
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+  }, [transactions]);
+
+  const annualSubscriptionCost = subscriptions.reduce(
+    (sum, s) =>
+      sum + (s.status === 'cancelled' ? 0 : s.billingCycle === 'annual' ? s.amountPaise : s.amountPaise * 12),
+    0
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Personal Finance Management</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+            Expense analytics, category budgets & recurring subscription control
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setAddTxnModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12] text-xs font-semibold"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Transaction
+          </button>
+          <button
+            onClick={() => setAddBudgetModalOpen(true)}
+            className="px-3 py-1.5 rounded-lg surface-elevated text-xs font-medium"
+          >
+            + Budget
+          </button>
+        </div>
+      </div>
+
+      {/* 5 Main Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <MetricKpiCard label="Total Balance" value={<AnimatedINR paise={totalBalancePaise} />} subtitle="Personal + Reserve" accent="#38D9FF" icon={<Wallet className="h-4 w-4" />} />
+        <MetricKpiCard label="Monthly Income" value={<AnimatedINR paise={monthlyIncomePaise} />} deltaPct={2.4} accent="#24D6A1" />
+        <MetricKpiCard label="Monthly Expenditure" value={<AnimatedINR paise={monthlyExpensePaise} />} deltaPct={-4.1} accent="#FFB547" />
+        <MetricKpiCard label="Savings Rate" value={`${savingsRatePct.toFixed(1)}%`} deltaPct={7.0} accent="#9B7CFF" />
+        <MetricKpiCard label="Budget Utilization" value={`${budgetUtilPct.toFixed(1)}%`} subtitle={`${formatINR(budgetTotalSpent)} / ${formatINR(budgetTotalLimit)}`} accent="#5378FF" />
+      </div>
+
+      {/* Sub-navigation Tabs */}
+      <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-2">
+        {[
+          { id: 'overview', label: 'All Personal Modules' },
+          { id: 'budgets', label: 'Budgets' },
+          { id: 'subscriptions', label: 'Subscriptions' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              activeTab === tab.id
+                ? 'bg-[#5378FF] text-white'
+                : 'surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Expense Analytics & D3 Spending Heatmap */}
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <PanelCard
+            className="xl:col-span-6"
+            title="Expense Analytics"
+            subtitle="Daily, weekly, and category expenditure breakdown"
+            action={
+              <div className="flex gap-1">
+                {(['daily', 'weekly', 'monthly'] as const).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setAnalyticsPeriod(p)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] capitalize ${
+                      analyticsPeriod === p ? 'bg-[#38D9FF] text-[#080B12] font-semibold' : 'surface-elevated'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            <div className="h-52">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={analyticsSeries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
+                  <XAxis dataKey="label" stroke="#64748B" fontSize={11} />
+                  <YAxis stroke="#64748B" fontSize={11} tickFormatter={(v) => `₹${v}`} />
+                  <Tooltip
+                    formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+                    contentStyle={{ backgroundColor: '#151B29', borderColor: 'rgba(148,163,184,0.2)', borderRadius: '10px', fontSize: '12px' }}
+                  />
+                  <Bar dataKey="spend" fill="#5378FF" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </PanelCard>
+
+          <PanelCard
+            className="xl:col-span-6"
+            title="Spending Heatmap & Top Merchants"
+            subtitle="D3 behavioral spending heatmap + recurring merchant ranking"
+          >
+            <SpendingHeatmapD3 />
+            <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {merchantSpend.slice(0, 4).map(([merchant, amt]) => (
+                <div key={merchant} className="flex items-center justify-between text-xs surface-elevated rounded-lg px-3 py-1.5">
+                  <span className="truncate pr-2">{merchant}</span>
+                  <span className="font-mono font-semibold text-[#FFB547]">{formatINR(amt)}</span>
+                </div>
+              ))}
+            </div>
+          </PanelCard>
+        </div>
+      )}
+
+      {/* Budget Management */}
+      {(activeTab === 'overview' || activeTab === 'budgets') && (
+        <PanelCard
+          title="Budget Management"
+          subtitle="Animated progress bars, threshold alerts & inline limit editing"
+          action={
+            <button
+              onClick={() => setAddBudgetModalOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-[#5378FF] text-white text-xs font-medium"
+            >
+              + Create Budget
+            </button>
+          }
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {budgets.map((b) => {
+              const pct = Math.min(130, Math.round((b.spentPaise / Math.max(1, b.limitPaise)) * 100));
+              const isOver = b.spentPaise > b.limitPaise;
+              const isWarn = !isOver && pct >= b.alertThresholdPct;
+
+              return (
+                <div key={b.id} className="rounded-xl surface-elevated p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold">{b.category}</span>
+                    <StatusPill variant={isOver ? 'danger' : isWarn ? 'warning' : 'success'}>
+                      {isOver ? 'Exceeded' : isWarn ? 'Near Limit' : `${pct}% used`}
+                    </StatusPill>
+                  </div>
+
+                  <div className="w-full h-2 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.min(100, pct)}%`,
+                        backgroundColor: isOver ? '#FF5B70' : isWarn ? '#FFB547' : b.color,
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <span className="font-mono">
+                      Spent: <strong className="text-[var(--text-primary)]">{formatINR(b.spentPaise)}</strong>
+                    </span>
+                    {editingBudgetId === b.id ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          value={editingLimitRupees}
+                          onChange={(e) => setEditingLimitRupees(e.target.value)}
+                          className="w-20 px-1.5 py-0.5 rounded bg-[var(--bg-primary)] text-xs"
+                        />
+                        <button
+                          onClick={() => {
+                            const val = Number(editingLimitRupees);
+                            if (val > 0) updateBudgetLimit(b.id, Math.round(val * 100));
+                            setEditingBudgetId(null);
+                          }}
+                          className="text-[#24D6A1] font-semibold"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setEditingBudgetId(b.id);
+                          setEditingLimitRupees(String(Math.round(b.limitPaise / 100)));
+                        }}
+                        className="font-mono hover:text-[#38D9FF]"
+                      >
+                        Limit: {formatINR(b.limitPaise)} (Edit)
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </PanelCard>
+      )}
+
+      {/* Subscription Manager */}
+      {(activeTab === 'overview' || activeTab === 'subscriptions') && (
+        <PanelCard
+          title="Subscription Manager"
+          subtitle={`Estimated active annual recurring commitment: ${formatINR(annualSubscriptionCost)}/yr`}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {subscriptions.map((sub) => (
+              <div key={sub.id} className="rounded-xl surface-elevated p-3.5 flex flex-col justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold">{sub.name}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {sub.category} • Renews {formatDateShort(sub.nextRenewalDate)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono text-xs font-semibold">{formatINR(sub.amountPaise)}</div>
+                    <div className="text-[10px] text-[var(--text-muted)]">{sub.billingCycle}</div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                  <StatusPill
+                    variant={
+                      sub.status === 'active'
+                        ? 'success'
+                        : sub.status === 'reminder_set'
+                        ? 'info'
+                        : sub.status === 'cancellation_pending'
+                        ? 'warning'
+                        : 'neutral'
+                    }
+                  >
+                    {sub.status.replace('_', ' ')}
+                  </StatusPill>
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={() => toggleSubscriptionStatus(sub.id, 'reminder_set')}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded surface-card text-[10px] hover:text-[#38D9FF]"
+                    >
+                      <BellRing className="h-3 w-3" /> Remind
+                    </button>
+                    <button
+                      onClick={() =>
+                        toggleSubscriptionStatus(
+                          sub.id,
+                          sub.status === 'cancelled' ? 'active' : 'cancellation_pending'
+                        )
+                      }
+                      className="px-2 py-1 rounded surface-card text-[10px] hover:text-[#FF5B70]"
+                    >
+                      {sub.status === 'cancelled' ? 'Reactivate' : 'Track Cancel'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </PanelCard>
+      )}
+    </div>
+  );
+}
+
+export default function PersonalPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-[var(--text-secondary)]">Loading Personal Finance...</div>}>
+      <PersonalContent />
+    </Suspense>
+  );
+}
