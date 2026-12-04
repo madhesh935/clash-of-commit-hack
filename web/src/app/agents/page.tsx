@@ -698,88 +698,122 @@ export default function AgentsObservatoryPage() {
                     </div>
                   </div>
                 );
-              });
-            })}
+              })}
+            </div>
+          </div>
+        </PanelCard>
 
-            {/* Nodes */}
-            {agents.map((ag) => {
-              const pos = AGENT_POSITIONS[ag.agentId];
-              if (!pos) return null;
-              const active = selectedAgent?.agentId === ag.agentId;
-              return (
-                <g
-                  key={ag.agentId}
-                  onClick={() => setSelectedId(ag.id)}
-                  className="cursor-pointer"
-                >
-                  <rect
-                    x={pos.x - 76}
-                    y={pos.y - 26}
-                    width={152}
-                    height={52}
-                    rx={12}
-                    fill={active ? 'rgba(56,217,255,0.16)' : '#151B29'}
-                    stroke={active ? '#38D9FF' : pos.color}
-                    strokeWidth={active ? 2 : 1.1}
-                  />
-                  <circle cx={pos.x - 58} cy={pos.y - 6} r={4.5} fill={pos.color} />
-                  <text x={pos.x - 46} y={pos.y - 2} fill="#F1F5F9" fontSize="10.5" fontWeight="600">
-                    {ag.agentName.replace(' Agent', '')}
-                  </text>
-                  <text x={pos.x - 46} y={pos.y + 13} fill="#94A3B8" fontSize="9.5">
-                    {ag.status.toUpperCase()} • {ag.avgExecutionMs}ms
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-      </PanelCard>
-
-      {/* 9 Agent Cards + Side Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div className={`${selectedAgent ? 'xl:col-span-8' : 'xl:col-span-12'} grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3`}>
-          {agents.map((ag) => {
-            const isSel = selectedAgent?.id === ag.id;
-            return (
+        {/* Right Sidebar: Rich Detailed Summary & Narrative Explanation */}
+        <PanelCard
+          className="xl:col-span-4 flex flex-col h-full"
+          title={selectedAgent && selectedMeta ? selectedMeta.name : 'Pipeline Summary'}
+          subtitle={
+            selectedAgent && selectedMeta
+              ? `${selectedMeta.stageLabel} • ${selectedAgent.agentName}`
+              : 'Detailed roles, execution summaries & data flow'
+          }
+          action={
+            selectedAgent ? (
               <button
-                key={ag.id}
-                onClick={() => setSelectedId(ag.id)}
-                className={`text-left surface-card rounded-xl p-4 space-y-2.5 transition-all ${
-                  isSel ? 'border-[#38D9FF] bg-[#38D9FF]/5' : 'hover:border-[#38D9FF]/35'
-                }`}
+                type="button"
+                onClick={() => setSelectedAgentId(null)}
+                className="text-[11px] font-medium text-[#38D9FF] hover:underline"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-lg bg-[#5378FF]/15 text-[#38D9FF] flex items-center justify-center">
-                      <Bot className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold">{ag.agentName}</div>
-                      <div className="text-[10px] text-[var(--text-muted)]">{ag.role}</div>
-                    </div>
+                All Agents
+              </button>
+            ) : (
+              <Activity className="h-4 w-4 text-[#38D9FF]" />
+            )
+          }
+        >
+          {selectedAgent && selectedMeta ? (
+            <div className="flex-1 flex flex-col justify-between space-y-3 text-xs">
+              <div className="space-y-3 overflow-y-auto pr-1 max-h-[540px]">
+                {/* Quick Telemetry Bar */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl surface-elevated px-3 py-2 border border-[var(--border-subtle)]">
+                    <div className="text-[10px] text-[var(--text-muted)]">Status</div>
+                    <div className="font-semibold capitalize text-[#24D6A1] mt-0.5">{selectedAgent.status}</div>
                   </div>
-                  <StatusPill
-                    pulse={ag.status === 'processing'}
-                    variant={
-                      ag.status === 'completed'
-                        ? 'success'
-                        : ag.status === 'processing'
-                        ? 'info'
-                        : ag.status === 'failed'
-                        ? 'danger'
-                        : ag.status === 'waiting'
-                        ? 'warning'
-                        : 'neutral'
-                    }
-                  >
-                    {ag.status}
-                  </StatusPill>
+                  <div className="rounded-xl surface-elevated px-3 py-2 border border-[var(--border-subtle)]">
+                    <div className="text-[10px] text-[var(--text-muted)]">Runs</div>
+                    <div className="font-mono font-semibold text-[var(--text-primary)] mt-0.5">{selectedAgent.successfulExecutions}</div>
+                  </div>
+                  <div className="rounded-xl surface-elevated px-3 py-2 border border-[var(--border-subtle)]">
+                    <div className="text-[10px] text-[var(--text-muted)]">Confidence</div>
+                    <div className="font-mono font-semibold text-[#38D9FF] mt-0.5">{selectedAgent.confidencePct}%</div>
+                  </div>
                 </div>
 
-                <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">{ag.currentTask}</p>
+                {/* Detailed Live Summary */}
+                <div
+                  className="rounded-xl surface-elevated p-3.5 space-y-1.5 border border-[var(--border-subtle)] border-l-4"
+                  style={{ borderLeftColor: selectedMeta.color }}
+                >
+                  <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">
+                    Detailed Summary
+                  </div>
+                  <p className="text-[12px] text-[var(--text-primary)] leading-relaxed">
+                    {buildDetailedNarrative(selectedAgent, selectedMeta)}
+                  </p>
+                </div>
 
-                <div className="grid grid-cols-3 gap-1.5 text-[10px] pt-1 border-t border-[var(--border-subtle)]">
+                {/* How It Works */}
+                <div className="rounded-xl surface-elevated p-3.5 space-y-1.5 border border-[var(--border-subtle)]">
+                  <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">
+                    How It Works
+                  </div>
+                  <p className="text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
+                    {selectedMeta.description} {selectedMeta.methodology}
+                  </p>
+                </div>
+
+                {/* Pipeline Flow Relationships */}
+                <div className="rounded-xl surface-elevated p-3.5 space-y-2 border border-[var(--border-subtle)]">
+                  <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-[#38D9FF]" /> Data Handoffs
+                  </div>
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[var(--text-muted)]">Receives from:</span>
+                      {upstreamAgents.length > 0 ? (
+                        upstreamAgents.map((up) => (
+                          <button
+                            key={up.agentId}
+                            type="button"
+                            onClick={() => setSelectedAgentId(up.agentId)}
+                            className="px-2 py-0.5 rounded-md bg-[var(--bg-primary)]/80 text-[#38D9FF] hover:underline"
+                          >
+                            {DEFAULT_AGENTS[up.agentId]?.name ?? up.agentName}
+                          </button>
+                        ))
+                      ) : (
+                        <span className="text-[var(--text-secondary)]">Incoming ledger stream</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[var(--text-muted)]">Sends to:</span>
+                      {selectedAgent.connectedTo.length > 0 ? (
+                        selectedAgent.connectedTo.map((downId) => (
+                          <button
+                            key={downId}
+                            type="button"
+                            onClick={() => setSelectedAgentId(downId)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-primary)]/80 text-[#24D6A1] hover:underline"
+                          >
+                            <ArrowRight className="h-2.5 w-2.5" />
+                            {DEFAULT_AGENTS[downId]?.name ?? downId}
+                          </button>
+                        ))
+                      ) : (
+                        <span className="text-[var(--text-secondary)]">User dashboard insights</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Trigger Event & Latest Findings */}
+                <div className="rounded-xl surface-elevated p-3.5 space-y-2.5 border border-[var(--border-subtle)]">
                   <div>
                     <span className="text-[var(--text-muted)] block">Success</span>
                     <span className="font-mono font-semibold text-[#24D6A1]">{ag.successfulExecutions}</span>
