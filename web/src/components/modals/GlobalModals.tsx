@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,6 +10,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Info,
+  Mic,
+  MicOff,
   Send,
   Sparkles,
   X,
@@ -18,6 +20,13 @@ import {
 import { useFinNexusStore } from '@/store/useFinNexusStore';
 import { PaymentMethod } from '@/types';
 import { formatINR } from '@/lib/format';
+import { LIVE } from '@/services/api/client';
+import { askCompanion } from '@/services/live/records';
+import {
+  getSpeechRecognitionCtor,
+  parseVoiceTransaction,
+  type SpeechRecognitionLike,
+} from '@/lib/voiceTransaction';
 
 const txnSchema = z.object({
   amountRupees: z.coerce.number().positive('Amount must be greater than ₹0'),
@@ -45,6 +54,10 @@ type BudgetForm = z.infer<typeof budgetSchema>;
 export function GlobalModals() {
   const {
     accounts,
+    budgets,
+    investments,
+    approvals,
+    anomalies,
     addTxnModalOpen,
     setAddTxnModalOpen,
     addBudgetModalOpen,
@@ -54,17 +67,14 @@ export function GlobalModals() {
     activeContext,
     addTransaction,
     createBudget,
-    insights,
     toasts,
     dismissToast,
+    pushToast,
   } = useFinNexusStore();
 
-  const scopedInsights = insights.filter((ins) => {
-    if (activeContext === 'personal') return ins.module === 'personal' || ins.module === 'wealth';
-    if (activeContext === 'family') return ins.module === 'family' || ins.module === 'personal';
-    if (activeContext === 'business') return ins.module === 'business' || ins.module === 'anomalies';
-    return true;
-  });
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceHeard, setVoiceHeard] = useState('');
+  const modalSpeechRef = useRef<SpeechRecognitionLike | null>(null);
 
   const txnForm = useForm<TxnForm>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -94,17 +104,30 @@ export function GlobalModals() {
   });
 
   const [quickPrompt, setQuickPrompt] = useState('');
-  const [quickReplies, setQuickReplies] = useState<{ q: string; a: string }[]>([
-    {
-      q: 'How is my monthly cash buffer?',
-      a: 'Personal inflow is ₹1,10,000 against ₹68,000 outflow (31% savings rate). Business cash is ₹8,40,000, though ₹3,14,000 in overdue receivables needs follow-up.',
-    },
-  ]);
+  const [quickReplies, setQuickReplies] = useState<{ q: string; a: string }[]>([]);
+  const [copilotLoading, setCopilotLoading] = useState(false);
 
-  const handleQuickAsk = (e: React.FormEvent) => {
+  const handleQuickAsk = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickPrompt.trim()) return;
+    if (!quickPrompt.trim() || copilotLoading) return;
     const q = quickPrompt.trim();
+    setQuickPrompt('');
+
+    if (LIVE) {
+      setCopilotLoading(true);
+      try {
+        const res = await askCompanion(q, 'English');
+        if (res.text) {
+          setQuickReplies((prev) => [...prev, { q, a: res.text }]);
+          return;
+        }
+      } catch {
+        // Fall through to live store summary below
+      } finally {
+        setCopilotLoading(false);
+      }
+    }
+
     const lower = q.toLowerCase();
     let a = `Based on your current account ledger: Total personal + family + business cash is ${formatINR(
       accounts.reduce((acc, item) => acc + item.balancePaise, 0)
