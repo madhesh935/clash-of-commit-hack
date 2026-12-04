@@ -1,7 +1,8 @@
-"""The money companion: fixed rules over the ledger. No external AI service.
+"""The money companion: Gemini words the answer, fixed rules back it up.
 
-Every figure in a reply is read from the database when the question is asked,
-and the trace says which rule answered.
+Every figure is read from the database when the question is asked. The model
+(see llm.py) only sees those figures; without it the rules answer. The trace
+says which of the two did.
 """
 
 from datetime import timedelta
@@ -13,9 +14,10 @@ from pydantic import BaseModel, Field
 from business.rules import CATEGORIES
 from core import db, ledger
 from core.auth import User, require_owner
-from core.events import now
+from core.events import now, today
 
-from .personal import investments, profile
+from . import llm
+from .personal import investments, loans, profile, subscriptions
 
 router = APIRouter()
 
@@ -183,6 +185,112 @@ def _sip(language: str) -> dict:
     return {"rule": "sip", "text": text, "link": _link("Open SIP Simulator", "/wealth?tab=sip")}
 
 
+def _figures() -> dict:
+    """What the model may see: sandbox figures only, no name, contact details or journal."""
+    month, current, previous = _monthly(), _sum("debit", 30), _sum("debit", 60, 30)
+    with db.tx(write=False) as conn:
+        goals = conn.execute("SELECT * FROM fam_goals WHERE account_id = ?", (PERSONAL,)).fetchall()
+    held = investments()
+    sip = sum(i["monthly_sip_paise"] for i in held)
+    subs = subscriptions()
+    billed = {cycle: sum(s["amount_paise"] for s in subs if s["billing_cycle"] == cycle) for cycle in ("monthly", "annual")}
+
+    def spending(totals: dict) -> dict:
+        by_category = {CATEGORIES.get(c, c): _rupees(v) for c, v in sorted(totals.items(), key=lambda p: -p[1])}
+        return {"total": _rupees(sum(totals.values())), "by_category": by_category}
+
+    return {
+        "today": today().isoformat(),
+        "personal_account_balance": _rupees(ledger.balance(PERSONAL)),
+        "monthly_average_over_last_90_days": {
+            "income": _rupees(month["income"]),
+            "spent": _rupees(month["spent"]),
+            "sent_to_own_other_accounts": _rupees(month["moved"]),
+            "left_over": _rupees(month["left"]),
+        },
+        "spending_last_30_days": spending(current),
+        "spending_30_days_before_that": spending(previous),
+        "categories_that_increased_by": {
+            CATEGORIES.get(c, c): _rupees(current.get(c, 0) - previous.get(c, 0))
+            for c in current | previous
+            if current.get(c, 0) > previous.get(c, 0)
+        },
+        "categories_that_decreased_by": {
+            CATEGORIES.get(c, c): _rupees(previous.get(c, 0) - current.get(c, 0))
+            for c in current | previous
+            if current.get(c, 0) < previous.get(c, 0)
+        },
+        "total_spending_change": {
+            "direction": "up" if sum(current.values()) > sum(previous.values()) else "down",
+            "by": _rupees(abs(sum(current.values()) - sum(previous.values()))),
+        },
+        "all_goal_contributions_per_month": _rupees(sum(g["monthly_paise"] for g in goals)),
+        "savings_goals": [
+            {
+                "name": g["name"],
+                "target": _rupees(g["target_paise"]),
+                "saved": _rupees(g["saved_paise"]),
+                "still_needed": _rupees(max(0, g["target_paise"] - g["saved_paise"])),
+                "monthly_contribution": _rupees(g["monthly_paise"]),
+                "saved_after_12_more_months": _rupees(min(g["target_paise"], g["saved_paise"] + 12 * g["monthly_paise"])),
+            }
+            for g in goals
+        ],
+        "investments": {
+            "current_value": _rupees(sum(i["current_value_paise"] for i in held)),
+            "amount_invested": _rupees(sum(i["invested_paise"] for i in held)),
+            "monthly_sip": _rupees(sip),
+            "sip_per_year": _rupees(12 * sip),
+        },
+        "loans": [
+            {
+                "name": row["name"],
+                "outstanding": _rupees(row["outstanding_principal_paise"]),
+                "monthly_emi": _rupees(row["emi_paise"]),
+                "interest_rate_pct": row["interest_rate_pct"],
+                "approx_interest_per_year_at_this_balance": _rupees(
+                    row["outstanding_principal_paise"] * row["interest_rate_pct"] / 100
+                ),
+                "months_left": row["remaining_months"],
+            }
+            for row in loans()
+        ],
+        "subscriptions": [
+            {
+                "name": row["name"],
+                "amount": _rupees(row["amount_paise"]),
+                "billed": row["billing_cycle"],
+                "next_renewal": row["next_renewal_date"],
+                "status": row["status"],
+            }
+            for row in subs
+        ],
+        "subscription_totals": {
+            "billed_monthly": _rupees(billed["monthly"]),
+            "billed_annually": _rupees(billed["annual"]),
+            "all_per_year": _rupees(12 * billed["monthly"] + billed["annual"]),
+        },
+    }
+
+
+def _from_model(message: str, language: str) -> dict | None:
+    result = llm.ask(message, language, _figures())
+    if result is None:
+        return None
+    # The model picks the subject; the chart and link still come from the ledger.
+    extras = {
+        "car": _car,
+        "expenses": _expenses,
+        "saving": _saving,
+        "retirement": _retirement,
+        "sip": lambda: _sip(language),
+        "summary": lambda: _summary(language),
+    }
+    beside = extras[result["topic"]]() if result["topic"] in extras else {}
+    reply = {key: value for key, value in beside.items() if key in ("chart", "link")}
+    return {**reply, "rule": "llm", "text": result["text"], "by": result["model"]}
+
+
 def answer(message: str, language: str) -> dict:
     words = message.lower()
     if "sip" in words.split() or "sip " in words:
@@ -202,10 +310,13 @@ def answer(message: str, language: str) -> dict:
 
 @router.post("/assistant")
 def ask(body: Question, user: User = Depends(require_owner)):
-    reply = answer(body.message, body.language)
+    # The opening greeting stays on the rules, so loading the page costs nothing.
+    modelled = _from_model(body.message, body.language) if body.message.strip() else None
+    reply = modelled or answer(body.message, body.language)
     rule = reply.pop("rule")
+    result = f"worded by {reply.pop('by')} from ledger figures" if modelled else "answered from ledger figures"
     if not body.message:
         name = profile(user.user_id)["name"].split(" ")[0]
         reply["text"] = f"Hello {name}. {reply['text']} What would you like to look at?"
-    trace = {"agent": "companion", "confidence": 1, "steps": [{"rule": rule, "result": "answered from ledger figures", "score": 1}]}
+    trace = {"agent": "companion", "confidence": 1, "steps": [{"rule": rule, "result": result, "score": 1}]}
     return {**reply, "language": body.language, "trace": trace}
