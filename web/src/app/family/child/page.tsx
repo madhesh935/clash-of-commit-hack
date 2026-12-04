@@ -386,101 +386,442 @@ export default function ChildFamilyPage() {
       </div>
 
       {selectedTeen.isFrozen && (
-        <div className="rounded-xl bg-[#FF5B70]/15 border border-[#FF5B70]/40 p-4 flex items-center gap-3 text-xs">
-          <Lock className="h-5 w-5 text-[#FF5B70] shrink-0" />
-          <div>
-            <div className="font-semibold text-[#FF5B70]">Your Wallet Is Currently Paused by a Parent</div>
-            <p className="text-[var(--text-secondary)] mt-0.5">
-              New spending and purchase requests are temporarily disabled until your parent unfreezes your card in the Parent Governance Portal.
-            </p>
-          </div>
+        <div className="rounded-xl bg-[#FF5B70]/15 border border-[#FF5B70]/40 px-3.5 py-2 flex items-center gap-2 text-xs">
+          <Lock className="h-4 w-4 text-[#FF5B70] shrink-0" />
+          <span>
+            <strong className="text-[#FF5B70]">Shield Paused:</strong> Grown-ups paused card buys for now — you can still play quizzes and feed your Goal Rocket!
+          </span>
         </div>
       )}
 
-      {/* Child KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <MetricKpiCard
-          label="Available Pocket Money"
-          value={<AnimatedINR paise={selectedTeen.availableBalancePaise} />}
-          subtitle={`Daily cap: ${formatINR(selectedTeen.dailyLimitPaise)}`}
-          accent="#38D9FF"
-          icon={<Wallet className="h-4 w-4" />}
-        />
-        <MetricKpiCard
-          label="Monthly Allowance Left"
-          value={<AnimatedINR paise={remainingAllowancePaise} />}
-          subtitle={`Out of ${formatINR(selectedTeen.monthlyAllowancePaise)}`}
-          accent="#9B7CFF"
-        />
-        <MetricKpiCard
-          label="Smart Spending Streak"
-          value={`${selectedTeen.streakDays ?? 14} Days`}
-          subtitle="Under daily cap"
-          accent="#FFB547"
-          icon={<Flame className="h-4 w-4" />}
-        />
-        <MetricKpiCard
-          label="Financial Literacy Score"
-          value={`${selectedTeen.literacyScore ?? 82} / 100`}
-          subtitle="Steady growth"
-          accent="#24D6A1"
-          icon={<ShieldCheck className="h-4 w-4" />}
-        />
-      </div>
-
-      {/* Request Parent Approval + My Requests Tracker */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      {/* Row 1: Fun Interactive Arcade Quiz + Colorful Interactive Expense Explorer */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
         <PanelCard
-          className="xl:col-span-5"
-          title="Ask Parent for Purchase Approval"
-          subtitle={`Purchases above ${formatINR(selectedTeen.approvalThresholdPaise)} are routed to the Parent Portal`}
+          className="xl:col-span-5 flex flex-col h-full"
+          title="Money Arcade Quiz"
+          subtitle="Pick smart moves to earn Stars & level up!"
+          action={
+            <StatusPill variant="warning">
+              <Star className="h-3 w-3" /> +{currentQuiz.rewardXp} Stars
+            </StatusPill>
+          }
           glass
         >
-          <form onSubmit={handleRequestSubmit} className="space-y-3 text-xs">
-            <div>
-              <label className="block text-[var(--text-secondary)] mb-1">Store / Merchant</label>
-              <input
-                value={reqMerchant}
-                onChange={(e) => setReqMerchant(e.target.value)}
-                placeholder="e.g. Crossword Bookstore, Nike India"
-                disabled={selectedTeen.isFrozen}
-                className="w-full rounded-lg surface-elevated px-3 py-2 disabled:opacity-50"
-              />
+          <div className="flex-1 flex flex-col justify-between space-y-3 text-xs">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="px-2 py-0.5 rounded-full bg-[#9B7CFF]/20 text-[#9B7CFF] text-[10px] font-bold">
+                  Challenge {(quizIndex % KID_QUIZZES.length) + 1} • {currentQuiz.tag}
+                </span>
+                <div className="flex gap-1">
+                  {KID_QUIZZES.map((q, i) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => setQuizIndex(i)}
+                      className={`h-2.5 w-6 rounded-full transition-colors ${
+                        i === quizIndex % KID_QUIZZES.length
+                          ? 'bg-[#38D9FF]'
+                          : teenQuizMap[q.id] === q.correctIdx
+                            ? 'bg-[#24D6A1]'
+                            : 'bg-[var(--bg-primary)]'
+                      }`}
+                      aria-label={`Quiz question ${i + 1}`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl surface-elevated p-3 border border-[var(--border-subtle)] text-[13px] font-semibold leading-snug">
+                {currentQuiz.question}
+              </div>
+
+              <div className="space-y-2">
+                {currentQuiz.options.map((opt, idx) => {
+                  const isPicked = currentPick === idx;
+                  const isRight = idx === currentQuiz.correctIdx;
+                  const showReveal = currentPick !== undefined;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() =>
+                        setQuizAnswersByTeen((prev) => ({
+                          ...prev,
+                          [selectedTeen.id]: { ...(prev[selectedTeen.id] ?? {}), [currentQuiz.id]: idx },
+                        }))
+                      }
+                      className={`w-full text-left px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                        isPicked
+                          ? isRight
+                            ? 'bg-[#24D6A1]/20 border-[#24D6A1] text-[#24D6A1] font-semibold'
+                            : 'bg-[#FF5B70]/20 border-[#FF5B70] text-[#FF5B70]'
+                          : showReveal && isRight
+                            ? 'bg-[#24D6A1]/10 border-[#24D6A1]/50 text-[#24D6A1]'
+                            : 'surface-elevated border-[var(--border-subtle)] hover:border-[#38D9FF]/60'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      <span className="text-[10px] font-mono opacity-80 shrink-0">
+                        {showReveal && isRight ? `+${currentQuiz.rewardXp} ⭐` : opt.badge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Amount (₹)</label>
+
+            <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              <p className="text-[11px] text-[var(--text-secondary)] leading-snug flex-1">
+                {currentPick !== undefined
+                  ? currentQuiz.funFact
+                  : 'Tap an option above to unlock Stars and facts!'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setQuizIndex((i) => i + 1)}
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12] font-bold"
+              >
+                Next Challenge →
+              </button>
+            </div>
+          </div>
+        </PanelCard>
+
+        <PanelCard
+          className="xl:col-span-7 flex flex-col h-full"
+          title="My Coin Explorer (Interactive Spend Map)"
+          subtitle="Click any slice or skip snacks to see how much more you save!"
+          action={
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSnackSkipBonus((b) => Math.min(800, b + 50))}
+                className="px-2.5 py-1 rounded-lg bg-[#24D6A1]/15 border border-[#24D6A1]/40 text-[#24D6A1] text-[11px] font-semibold hover:bg-[#24D6A1]/25"
+              >
+                Skip 1 Snack (+₹50)
+              </button>
+              {snackSkipBonus > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSnackSkipBonus(0)}
+                  className="px-2 py-1 rounded-lg surface-elevated text-[10px] text-[var(--text-muted)]"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          }
+          glass
+        >
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 items-center text-xs">
+            {/* Vibrant Wheel + Center Emoji */}
+            <div className="md:col-span-5 relative h-52 flex items-center justify-center">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={expenseSlices}
+                    dataKey="value"
+                    nameKey="label"
+                    innerRadius={52}
+                    outerRadius={82}
+                    paddingAngle={4}
+                    onClick={(_, idx) => {
+                      if (expenseSlices[idx]) setSelectedExpKey(expenseSlices[idx].key);
+                    }}
+                  >
+                    {expenseSlices.map((slice) => (
+                      <Cell
+                        key={slice.key}
+                        fill={slice.color}
+                        stroke={slice.key === selectedExpKey ? '#FFFFFF' : 'transparent'}
+                        strokeWidth={slice.key === selectedExpKey ? 2 : 0}
+                        className="cursor-pointer"
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+                    contentStyle={{ backgroundColor: '#151B29', borderRadius: '10px', fontSize: '12px' }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-2xl">{focusedSlice.emoji}</span>
+                <span className="font-mono font-bold text-xs text-[var(--text-primary)]">
+                  ₹{focusedSlice.value.toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive Category Meter Cards */}
+            <div className="md:col-span-7 space-y-2">
+              {expenseSlices.map((slice) => {
+                const pct = Math.round((slice.value / totalSliceRupees) * 100);
+                const selected = slice.key === selectedExpKey;
+                return (
+                  <button
+                    key={slice.key}
+                    type="button"
+                    onClick={() => setSelectedExpKey(slice.key)}
+                    className={`w-full text-left rounded-xl px-3 py-2 border transition-colors ${
+                      selected
+                        ? 'bg-[#38D9FF]/10 border-[#38D9FF]/50'
+                        : 'surface-elevated border-[var(--border-subtle)] hover:border-[#38D9FF]/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <span>{slice.emoji}</span> {slice.label}
+                      </span>
+                      <span className="font-mono font-bold" style={{ color: slice.color }}>
+                        ₹{slice.value.toLocaleString('en-IN')} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${pct}%`, backgroundColor: slice.color }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+
+              <div className="rounded-xl bg-[#9B7CFF]/10 border border-[#9B7CFF]/30 px-3 py-2 text-[11px] text-[var(--text-primary)]">
+                <strong>{focusedSlice.emoji} {focusedSlice.label}:</strong> {focusedSlice.tip}
+                {myTxns[0] && (
+                  <span className="block text-[10px] text-[var(--text-muted)] mt-0.5">
+                    Recent card swipe: {myTxns[0].merchant} ({formatINR(myTxns[0].amountPaise)})
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </PanelCard>
+      </div>
+
+      {/* Row 2: Goal Rocket + Missions + Sibling Arena */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+        <PanelCard
+          className="xl:col-span-4 flex flex-col h-full"
+          title="Goal Rocket Vault"
+          subtitle="Feed spare coins & launch your dream reward!"
+          action={<Rocket className="h-4 w-4 text-[#24D6A1]" />}
+        >
+          <div className="flex-1 flex flex-col justify-between space-y-2.5 text-xs">
+            <div className="flex gap-1.5">
+              {(['Headphones', 'Coding Kit', 'Bicycle'] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setGoalChoice(g)}
+                  className={`flex-1 py-1.5 rounded-lg font-semibold text-[11px] transition-colors ${
+                    goalChoice === g ? 'bg-[#5378FF] text-white' : 'surface-elevated text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {g === 'Headphones' ? '🎧 Gear' : g === 'Bicycle' ? '🚲 Bike' : '💻 Coding'}
+                </button>
+              ))}
+            </div>
+
+            <div className="rounded-xl surface-elevated p-3 space-y-2 border border-[#24D6A1]/30">
+              <div className="flex justify-between font-semibold">
+                <span>{goalChoice} Target</span>
+                <span className="font-mono text-[#24D6A1]">{rocketPct}% Ready</span>
+              </div>
+              <div className="relative h-3 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#38D9FF] to-[#24D6A1] transition-all duration-300"
+                  style={{ width: `${rocketPct}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
+                <span>Saved ₹{jarCoins.toLocaleString('en-IN')}</span>
+                <span>Goal ₹{goalTarget.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {[50, 100, 250].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() =>
+                    setJarSavedByTeen((prev) => ({
+                      ...prev,
+                      [selectedTeen.id]: (prev[selectedTeen.id] ?? Math.round((selectedTeen.streakDays ?? 10) * 120)) + amt,
+                    }))
+                  }
+                  className="py-2 rounded-xl bg-[#24D6A1]/15 border border-[#24D6A1]/35 text-[#24D6A1] font-bold hover:bg-[#24D6A1]/25"
+                >
+                  +🪙 ₹{amt}
+                </button>
+              ))}
+            </div>
+          </div>
+        </PanelCard>
+
+        <PanelCard
+          className="xl:col-span-4 flex flex-col h-full"
+          title="Daily Star Missions & Badges"
+          subtitle="Finish missions to collect trophies"
+          action={<Award className="h-4 w-4 text-[#FFB547]" />}
+        >
+          <div className="flex-1 flex flex-col justify-between space-y-2 text-xs">
+            <div className="space-y-1.5">
+              {quests.map((q) => {
+                const done = claimedQuests.includes(q.id);
+                return (
+                  <div key={q.id} className="rounded-xl surface-elevated px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold flex items-center gap-1.5">
+                        <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${done ? 'text-[#24D6A1]' : 'text-[var(--text-muted)]'}`} />
+                        <span className="truncate">{q.title}</span>
+                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)] pl-5 truncate">{q.hint}</div>
+                    </div>
+                    {done ? (
+                      <StatusPill variant="success">+{q.xp} ⭐</StatusPill>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!q.eligible}
+                        onClick={() =>
+                          setClaimedQuestsByTeen((prev) => ({
+                            ...prev,
+                            [selectedTeen.id]: [...(prev[selectedTeen.id] ?? []), q.id],
+                          }))
+                        }
+                        className="shrink-0 px-2.5 py-1 rounded-lg bg-[#38D9FF] text-[#080B12] font-bold text-[11px] disabled:opacity-40"
+                      >
+                        Claim +{q.xp} ⭐
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 pt-1">
+              {badgeList.map((badge) => {
+                const earned = selectedTeen.badges?.includes(badge);
+                return (
+                  <div
+                    key={badge}
+                    className={`rounded-lg px-2 py-1.5 text-center border text-[11px] font-semibold ${
+                      earned
+                        ? 'bg-[#9B7CFF]/15 border-[#9B7CFF]/45 text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-primary)]/40 border-[var(--border-subtle)] opacity-45'
+                    }`}
+                  >
+                    <Sparkles className="h-3 w-3 inline mr-1 text-[#FFB547]" />
+                    {badge}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </PanelCard>
+
+        <PanelCard
+          className="xl:col-span-4 flex flex-col h-full"
+          title="Sibling Star Race"
+          subtitle="Tap any sibling to switch player"
+          action={<Zap className="h-4 w-4 text-[#9B7CFF]" />}
+        >
+          <div className="flex-1 flex flex-col justify-between space-y-2 text-xs">
+            <div className="space-y-2">
+              {siblingsRanked.map((m, idx) => {
+                const active = m.id === selectedTeen.id;
+                const widthPct = Math.max(20, Math.round((m.xp / topSiblingXp) * 100));
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setSelectedTeenId(m.id)}
+                    className={`w-full text-left rounded-xl p-2.5 border space-y-1.5 transition-colors ${
+                      active
+                        ? 'bg-[#38D9FF]/10 border-[#38D9FF]/50'
+                        : 'surface-elevated border-[var(--border-subtle)] hover:border-[#38D9FF]/35'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        {idx === 0 ? <Crown className="h-3.5 w-3.5 text-[#FFB547]" /> : <span className="text-[var(--text-muted)]">#{idx + 1}</span>}
+                        {m.name}
+                      </span>
+                      <span className="font-mono font-bold text-[#FFB547]">{m.xp} ⭐</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#5378FF] to-[#9B7CFF]"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded-lg surface-elevated px-2.5 py-2 text-[11px] text-[var(--text-muted)] flex items-center justify-between">
+              <span>No-go zones: {selectedTeen.blockedCategories.join(', ') || 'None'}</span>
+              <PiggyBank className="h-3.5 w-3.5 text-[#24D6A1]" />
+            </div>
+          </div>
+        </PanelCard>
+      </div>
+
+      {/* Row 3: Ask Grown-Ups + Requests + FinBuddy Chat */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+        <PanelCard
+          className="xl:col-span-4 flex flex-col h-full"
+          title="Ask Grown-Ups for Something"
+          subtitle={`Purchases above ${formatINR(selectedTeen.approvalThresholdPaise)} get parent approval`}
+        >
+          <form onSubmit={handleRequestSubmit} className="flex-1 flex flex-col justify-between space-y-2 text-xs">
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { id: 'Education', icon: BookOpen, label: 'Books' },
+                  { id: 'Dining & Food', icon: Utensils, label: 'Food' },
+                  { id: 'Hobbies', icon: Gamepad2, label: 'Hobby' },
+                ].map((c) => {
+                  const Icon = c.icon;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setReqCategory(c.id)}
+                      className={`py-1.5 px-2 rounded-lg font-medium inline-flex items-center justify-center gap-1 ${
+                        reqCategory === c.id ? 'bg-[#5378FF] text-white' : 'surface-elevated text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      <Icon className="h-3 w-3" /> {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  value={reqMerchant}
+                  onChange={(e) => setReqMerchant(e.target.value)}
+                  placeholder="Shop name"
+                  disabled={selectedTeen.isFrozen}
+                  className="col-span-2 rounded-lg surface-elevated px-3 py-2 disabled:opacity-50"
+                />
                 <input
                   type="number"
                   value={reqAmountRupees}
                   onChange={(e) => setReqAmountRupees(e.target.value)}
                   disabled={selectedTeen.isFrozen}
-                  className="w-full rounded-lg surface-elevated px-3 py-2 disabled:opacity-50"
+                  className="rounded-lg surface-elevated px-2.5 py-2 font-mono disabled:opacity-50"
                 />
               </div>
-              <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Category</label>
-                <select
-                  value={reqCategory}
-                  onChange={(e) => setReqCategory(e.target.value)}
-                  disabled={selectedTeen.isFrozen}
-                  className="w-full rounded-lg surface-elevated px-3 py-2 disabled:opacity-50"
-                >
-                  <option value="Education">Education</option>
-                  <option value="Sports & Fitness">Sports & Fitness</option>
-                  <option value="Dining & Food">Dining & Food</option>
-                  <option value="Shopping">Shopping</option>
-                  <option value="Hobbies">Hobbies</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="block text-[var(--text-secondary)] mb-1">Why do you need this?</label>
-              <textarea
-                rows={2}
+              <input
                 value={reqReason}
                 onChange={(e) => setReqReason(e.target.value)}
-                placeholder="Explain briefly for your parent..."
+                placeholder="Tell Mom or Dad why you want this..."
                 disabled={selectedTeen.isFrozen}
                 className="w-full rounded-lg surface-elevated px-3 py-2 disabled:opacity-50"
               />
@@ -488,17 +829,17 @@ export default function ChildFamilyPage() {
             <button
               type="submit"
               disabled={selectedTeen.isFrozen}
-              className="w-full py-2 rounded-lg bg-[#38D9FF] text-[#080B12] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+              className="w-full py-2 rounded-lg bg-[#38D9FF] text-[#080B12] font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
-              <ShoppingBag className="h-3.5 w-3.5" /> Send Request to Parent
+              <ShoppingBag className="h-3.5 w-3.5" /> Send Ask Card
             </button>
           </form>
         </PanelCard>
 
         <PanelCard
-          className="xl:col-span-7"
-          title="My Purchase Requests"
-          subtitle="Live approval status and notes from your parents"
+          className="xl:col-span-4 flex flex-col h-full"
+          title="My Parent Replies"
+          subtitle="See approved treats & notes"
         >
           <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
             {myApprovals.map((req) => (
