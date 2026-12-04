@@ -5,23 +5,20 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
-  Check,
   Eye,
   EyeOff,
   KeyRound,
   Lock,
-  MessageSquare,
   Pause,
   Play,
   ShieldCheck,
   Unlock,
   Users,
-  X,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
 import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
-import { formatDateTime, formatINR } from '@/lib/format';
+import { formatINR } from '@/lib/format';
 
 function ParentPortalContent() {
   const router = useRouter();
@@ -40,7 +37,6 @@ function ParentPortalContent() {
     unlockParentPortal,
     lockParentPortal,
     updateParentSecretKey,
-    decideApproval,
     saveAllowance,
     toggleAllowancePause,
     simulateAllowanceTransfer,
@@ -56,7 +52,6 @@ function ParentPortalContent() {
   const [newSecretKey, setNewSecretKey] = useState('');
 
   // Parent management state
-  const [parentNotes, setParentNotes] = useState<Record<string, string>>({});
   const [allwMemberId, setAllwMemberId] = useState('user_teen_01');
   const [allwAmountRupees, setAllwAmountRupees] = useState('5000');
   const [allwFreq, setAllwFreq] = useState<'monthly' | 'weekly' | 'biweekly'>('monthly');
@@ -125,13 +120,13 @@ function ParentPortalContent() {
             <div>
               <StatusPill variant="violet">Protected Guardian Area</StatusPill>
               <h1 className="text-lg sm:text-xl font-bold tracking-tight mt-1">
-                Parent Governance Portal
+                Parent Portal
               </h1>
             </div>
           </div>
 
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-            Enter your Guardian Secret Key to manage household vaults, configure teen spending limits, freeze cards, and approve purchase requests.
+            Enter your Guardian Secret Key to manage family savings, teen limits, card locks & spending requests.
           </p>
 
           <form onSubmit={handleUnlock} className="space-y-3 text-xs">
@@ -190,17 +185,17 @@ function ParentPortalContent() {
   // UNLOCKED PARENT GOVERNANCE PORTAL
   // ============================================================================
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Parent Governance Portal</h1>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Parent Portal</h1>
             <StatusPill variant="success">
-              <ShieldCheck className="h-3 w-3" /> Guardian Unlocked
+              <ShieldCheck className="h-3 w-3" /> Unlocked
             </StatusPill>
           </div>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Household vault, teen allowances, purchase approvals, card freeze & limit controls
+            Manage family savings, allowances, card locks & purchase approvals
           </p>
         </div>
 
@@ -264,7 +259,6 @@ function ParentPortalContent() {
       <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-2">
         {[
           { id: 'overview', label: 'Members & Controls' },
-          { id: 'approvals', label: `Spending Approvals (${pendingApprovals.length})` },
           { id: 'allowances', label: 'Allowance Rules' },
           { id: 'goals', label: 'Family Goals' },
         ].map((t) => (
@@ -281,54 +275,56 @@ function ParentPortalContent() {
       </div>
 
       {/* Family Member Cards & Freeze/Limit Controls */}
-      {(activeTab === 'overview' || activeTab === 'approvals') && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-stretch">
           {family.members.map((m) => {
             const remaining = Math.max(0, m.monthlyAllowancePaise - m.spentAmountPaise);
             const pct = m.monthlyAllowancePaise > 0 ? Math.min(100, Math.round((m.spentAmountPaise / m.monthlyAllowancePaise) * 100)) : 28;
             return (
-              <div key={m.id} className="surface-card rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-9 w-9 rounded-full bg-gradient-to-br from-[#5378FF] to-[#9B7CFF] text-white text-xs font-bold flex items-center justify-center">
-                      {m.avatarInitials}
+              <div key={m.id} className="surface-card rounded-xl p-4 flex flex-col justify-between gap-3 h-full">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-9 w-9 rounded-full bg-gradient-to-br from-[#5378FF] to-[#9B7CFF] text-white text-xs font-bold flex items-center justify-center">
+                        {m.avatarInitials}
+                      </div>
+                      <div>
+                        <div className="text-sm font-semibold">{m.name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] capitalize">
+                          {m.role} {m.age ? `• ${m.age} yrs` : '• Primary Guardian'}
+                        </div>
+                      </div>
+                    </div>
+                    <StatusPill variant={m.isFrozen ? 'danger' : pct > 85 ? 'warning' : 'success'}>
+                      {m.isFrozen ? 'Frozen' : pct > 85 ? 'Near Cap' : 'Active'}
+                    </StatusPill>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs surface-elevated rounded-lg p-2.5">
+                    <div>
+                      <div className="text-[10px] text-[var(--text-muted)]">Available</div>
+                      <div className="font-mono font-semibold text-[#38D9FF]">{formatINR(m.availableBalancePaise)}</div>
                     </div>
                     <div>
-                      <div className="text-sm font-semibold">{m.name}</div>
-                      <div className="text-[11px] text-[var(--text-muted)] capitalize">
-                        {m.role} {m.age ? `• ${m.age} yrs` : '• Primary Guardian'}
+                      <div className="text-[10px] text-[var(--text-muted)]">Allowance</div>
+                      <div className="font-mono font-semibold">
+                        {m.monthlyAllowancePaise > 0 ? formatINR(m.monthlyAllowancePaise) : 'Parent Vault'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[var(--text-muted)]">Spent</div>
+                      <div className="font-mono">{formatINR(m.spentAmountPaise)}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[var(--text-muted)]">Remaining</div>
+                      <div className="font-mono text-[#24D6A1]">
+                        {m.monthlyAllowancePaise > 0 ? formatINR(remaining) : 'Unlimited'}
                       </div>
                     </div>
                   </div>
-                  <StatusPill variant={m.isFrozen ? 'danger' : pct > 85 ? 'warning' : 'success'}>
-                    {m.isFrozen ? 'Frozen' : pct > 85 ? 'Near Cap' : 'Active'}
-                  </StatusPill>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs surface-elevated rounded-lg p-2.5">
-                  <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">Available</div>
-                    <div className="font-mono font-semibold text-[#38D9FF]">{formatINR(m.availableBalancePaise)}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">Allowance</div>
-                    <div className="font-mono font-semibold">
-                      {m.monthlyAllowancePaise > 0 ? formatINR(m.monthlyAllowancePaise) : 'Parent Vault'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">Spent</div>
-                    <div className="font-mono">{formatINR(m.spentAmountPaise)}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">Remaining</div>
-                    <div className="font-mono text-[#24D6A1]">
-                      {m.monthlyAllowancePaise > 0 ? formatINR(remaining) : 'Unlimited'}
-                    </div>
-                  </div>
-                </div>
-
-                {m.role === 'teen' && (
+                {m.role === 'teen' ? (
                   <div className="flex items-center justify-between pt-1">
                     <button
                       onClick={() => updateMemberControls(m.id, { isFrozen: !m.isFrozen })}
@@ -343,6 +339,11 @@ function ParentPortalContent() {
                       Cap: {formatINR(m.approvalThresholdPaise)}
                     </span>
                   </div>
+                ) : (
+                  <div className="flex items-center justify-between pt-1 text-[11px] text-[var(--text-muted)]">
+                    <span>Guardian Controls Active</span>
+                    <span className="text-[#24D6A1] font-medium">Primary</span>
+                  </div>
                 )}
               </div>
             );
@@ -350,101 +351,10 @@ function ParentPortalContent() {
         </div>
       )}
 
-      {/* Spending Approvals */}
-      {(activeTab === 'overview' || activeTab === 'approvals') && (
-        <PanelCard
-          title="Teen Spending Approvals"
-          subtitle="Approve, reject, or request more info — decisions update the child's balance immediately"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-            {approvals.map((req) => (
-              <div key={req.id} className="rounded-xl surface-elevated p-4 flex flex-col justify-between gap-3 border border-[var(--border-subtle)]">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{req.teenName}</span>
-                    <StatusPill
-                      variant={
-                        req.status === 'approved'
-                          ? 'success'
-                          : req.status === 'rejected'
-                          ? 'danger'
-                          : req.status === 'info_requested'
-                          ? 'info'
-                          : 'warning'
-                      }
-                    >
-                      {req.status.replace('_', ' ')}
-                    </StatusPill>
-                  </div>
-
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-lg font-bold font-mono text-[#38D9FF]">
-                      {formatINR(req.requestedAmountPaise)}
-                    </span>
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      Avail: {formatINR(req.availableAllowancePaise)}
-                    </span>
-                  </div>
-
-                  <div className="text-xs">
-                    <div className="font-medium">{req.merchant} • <span className="text-[var(--text-secondary)]">{req.category}</span></div>
-                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{formatDateTime(req.requestDate)}</div>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-1.5 bg-[var(--bg-primary)]/60 rounded-lg p-2">
-                      “{req.reason}”
-                    </p>
-                  </div>
-
-                  {req.parentNote && (
-                    <div className="text-[11px] text-[#FFB547] bg-[#FFB547]/10 rounded-lg px-2.5 py-1.5">
-                      Parent note: {req.parentNote}
-                    </div>
-                  )}
-                </div>
-
-                {req.status === 'pending' || req.status === 'info_requested' ? (
-                  <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-                    <input
-                      value={parentNotes[req.id] ?? ''}
-                      onChange={(e) => setParentNotes((p) => ({ ...p, [req.id]: e.target.value }))}
-                      placeholder="Add optional parent note..."
-                      className="w-full rounded-lg bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs"
-                    />
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        onClick={() => decideApproval(req.id, 'approved', parentNotes[req.id])}
-                        className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#24D6A1] text-[#080B12] text-xs font-semibold"
-                      >
-                        <Check className="h-3.5 w-3.5" /> Approve
-                      </button>
-                      <button
-                        onClick={() => decideApproval(req.id, 'rejected', parentNotes[req.id] || 'Declined by parent')}
-                        className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#FF5B70]/20 text-[#FF5B70] text-xs font-semibold"
-                      >
-                        <X className="h-3.5 w-3.5" /> Reject
-                      </button>
-                      <button
-                        onClick={() => decideApproval(req.id, 'info_requested', parentNotes[req.id] || 'Please share item details')}
-                        className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg surface-card text-[11px]"
-                      >
-                        <MessageSquare className="h-3 w-3" /> Ask Info
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-[var(--text-muted)] pt-2 border-t border-[var(--border-subtle)]">
-                    Decision logged in audit history
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </PanelCard>
-      )}
-
       {/* Allowance Management */}
       {(activeTab === 'overview' || activeTab === 'allowances') && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <PanelCard className="xl:col-span-5" title="Configure Allowance & Rules" subtitle="Create, edit, pause or disburse allowance">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+          <PanelCard className="xl:col-span-5 flex flex-col h-full" title="Configure Allowance & Rules" subtitle="Create, edit, pause or disburse allowance">
             <form onSubmit={handleSaveAllowance} className="space-y-3 text-xs">
               <div>
                 <label className="block text-[var(--text-secondary)] mb-1">Child / Teen Member</label>
@@ -494,7 +404,7 @@ function ParentPortalContent() {
             </form>
           </PanelCard>
 
-          <PanelCard className="xl:col-span-7" title="Active Allowances & Spending Controls" subtitle="Manage teen caps, approval thresholds & transfers">
+          <PanelCard className="xl:col-span-7 flex flex-col h-full" title="Active Allowances & Spending Controls" subtitle="Manage teen caps, approval thresholds & transfers">
             <div className="space-y-3">
               {allowances.map((a) => {
                 const member = teens.find((t) => t.id === a.memberId);
