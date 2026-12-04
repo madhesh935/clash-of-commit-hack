@@ -1,62 +1,457 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Download, FileText, Printer, Share2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Briefcase,
+  Check,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Layers,
+  Printer,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
-import { LIVE } from '@/services/api/client';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
-import { downloadCSV, formatINR } from '@/lib/format';
+import { downloadCSV, formatDateShort, formatINR } from '@/lib/format';
+import type { AccountContext } from '@/types';
 
-const REPORT_TYPES = [
-  { id: 'personal_summary', title: 'Personal Financial Summary', desc: 'Net worth, accounts, savings rate & reserve overview' },
-  { id: 'monthly_expense', title: 'Monthly Expense Report', desc: 'Categorized spending breakdown & budget variance' },
-  { id: 'family_statement', title: 'Family Financial Statement', desc: 'Household vault, allowances & approved requests' },
-  { id: 'teen_spending', title: 'Teen Spending Report', desc: 'Pocket money usage, streaks & category caps' },
-  { id: 'business_perf', title: 'Business Performance Report', desc: 'Revenue, operating expenses, profit & receivables' },
-  { id: 'inventory_report', title: 'Inventory Valuation Report', desc: 'SKU stock levels, reorder alerts & unit valuation' },
-  { id: 'cashflow_proj', title: 'Cash-Flow Projection', desc: 'Monte Carlo P10/P50/P90 trajectory & shortage flags' },
-  { id: 'investment_port', title: 'Investment Portfolio Report', desc: '8-category holdings, CAGR & overlap notes' },
-  { id: 'retirement_fc', title: 'Retirement Forecast', desc: 'Corpus projections & inflation-adjusted readiness' },
-  { id: 'anomaly_report', title: 'Anomaly Investigation Report', desc: 'Flagged alerts, similarity scores & audit notes' },
-];
+interface ReportDataset {
+  id: string;
+  title: string;
+  desc: string;
+  tag: string;
+  headers: string[];
+  rows: (string | number)[][];
+}
+
+const PORTAL_META: Record<
+  AccountContext,
+  { label: string; badge: string; accent: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  personal: { label: 'Personal', badge: 'Personal Portal', accent: '#38D9FF', icon: Wallet },
+  family: { label: 'Family', badge: 'Family Portal', accent: '#9B7CFF', icon: Users },
+  business: { label: 'Business', badge: 'Business Portal', accent: '#24D6A1', icon: Briefcase },
+  all: { label: 'Unified', badge: 'All Portals', accent: '#5378FF', icon: Layers },
+};
 
 export default function ReportsPage() {
-  const { accounts, transactions, inventory, anomalies, pushToast } = useFinNexusStore();
+  const {
+    activeContext,
+    accounts,
+    transactions,
+    budgets,
+    investments,
+    family,
+    allowances,
+    approvals,
+    goals,
+    business,
+    inventory,
+    receivables,
+    payables,
+    anomalies,
+    pushToast,
+  } = useFinNexusStore();
 
-  const personal = accounts.find((a) => a.id === 'acc_personal_01');
-  const totalCash = formatINR(accounts.reduce((sum, a) => sum + a.balancePaise, 0));
-  const personalNet = formatINR((personal?.monthlyInflowPaise ?? 0) - (personal?.monthlyOutflowPaise ?? 0));
-  const businessCash = formatINR(accounts.find((a) => a.id === 'acc_business_01')?.balancePaise ?? 0);
-  const liveSummary = {
-    English: `Total cash: ${totalCash} • Personal net flow, last 30 days: ${personalNet} • Business cash: ${businessCash}.`,
-    Tamil: `மொத்த இருப்பு: ${totalCash} • மாதாந்திர சேமிப்பு: ${personalNet} • வணிக இருப்பு: ${businessCash}.`,
-    Hindi: `कुल बैलेंस: ${totalCash} • मासिक बचत: ${personalNet} • व्यवसाय नकदी: ${businessCash}.`,
+  const [portalOverride, setPortalOverride] = useState<{ base: AccountContext; value: AccountContext } | null>(null);
+  const [bilingualLang, setBilingualLang] = useState<'English' | 'Tamil' | 'Hindi'>('English');
+  const [selectedReportId, setSelectedReportId] = useState<string>('');
+
+  const portalFilter = portalOverride?.base === activeContext ? portalOverride.value : activeContext;
+
+  const portalAccounts = useMemo(() => {
+    if (portalFilter === 'personal') {
+      return accounts.filter((a) => a.type === 'personal' || a.type === 'savings');
+    }
+    if (portalFilter === 'family') {
+      return accounts.filter((a) => a.type === 'family_parent' || a.type === 'family_teen');
+    }
+    if (portalFilter === 'business') {
+      return accounts.filter((a) => a.type === 'business');
+    }
+    return accounts;
+  }, [accounts, portalFilter]);
+
+  const portalAccountIds = useMemo(() => new Set(portalAccounts.map((a) => a.id)), [portalAccounts]);
+
+  const portalTransactions = useMemo(
+    () =>
+      portalFilter === 'all'
+        ? transactions
+        : transactions.filter((t) => portalAccountIds.has(t.accountId)),
+    [transactions, portalFilter, portalAccountIds]
+  );
+
+  const portalAnomalies = useMemo(
+    () =>
+      portalFilter === 'all'
+        ? anomalies
+        : anomalies.filter((a) => portalAccountIds.has(a.accountId)),
+    [anomalies, portalFilter, portalAccountIds]
+  );
+
+  const reports: ReportDataset[] = useMemo(() => {
+    const txnRows = (list: typeof transactions) =>
+      list.map((t) => [
+        formatDateShort(t.date),
+        t.merchant,
+        t.category,
+        t.accountName,
+        t.type.toUpperCase(),
+        (t.amountPaise / 100).toFixed(2),
+        t.status,
+      ]);
+
+    const anomalyRows = (list: typeof anomalies) =>
+      list.map((a) => [
+        a.id.slice(0, 12),
+        a.merchant,
+        (a.amountPaise / 100).toFixed(2),
+        `${a.riskScore}/100`,
+        a.status,
+        a.reason,
+      ]);
+
+    if (portalFilter === 'personal') {
+      const personalBudgets = budgets.filter(
+        (b) => b.accountId === 'acc_personal_01' || portalAccountIds.has(b.accountId)
+      );
+      return [
+        {
+          id: 'personal_statement',
+          title: 'Personal Account Statement',
+          desc: 'Checking & reserve vault transactions with categories',
+          tag: 'Ledger',
+          headers: ['Date', 'Merchant', 'Category', 'Account', 'Type', 'Amount (INR)', 'Status'],
+          rows: txnRows(portalTransactions),
+        },
+        {
+          id: 'personal_budgets',
+          title: 'Category Budgets & Variance',
+          desc: 'Monthly spending limits vs actual utilization',
+          tag: 'Budgets',
+          headers: ['Category', 'Limit (INR)', 'Spent (INR)', 'Remaining (INR)', 'Utilization'],
+          rows: personalBudgets.map((b) => [
+            b.category,
+            (b.limitPaise / 100).toFixed(2),
+            (b.spentPaise / 100).toFixed(2),
+            (Math.max(0, b.limitPaise - b.spentPaise) / 100).toFixed(2),
+            `${Math.round((b.spentPaise / Math.max(1, b.limitPaise)) * 100)}%`,
+          ]),
+        },
+        {
+          id: 'personal_investments',
+          title: 'Investment Portfolio & SIPs',
+          desc: 'Mutual funds, equity, gold & EPF performance',
+          tag: 'Wealth',
+          headers: ['Holding', 'Category', 'Invested (INR)', 'Current Value (INR)', 'CAGR'],
+          rows: investments.map((inv) => [
+            inv.name,
+            inv.category,
+            (inv.investedPaise / 100).toFixed(2),
+            (inv.currentValuePaise / 100).toFixed(2),
+            `${inv.cagrPct}%`,
+          ]),
+        },
+        {
+          id: 'personal_anomalies',
+          title: 'Personal Security Alerts',
+          desc: 'Flagged personal card & UPI transactions',
+          tag: 'Audit',
+          headers: ['Alert ID', 'Merchant', 'Amount (INR)', 'Risk Score', 'Status', 'Reason'],
+          rows: anomalyRows(portalAnomalies),
+        },
+      ];
+    }
+
+    if (portalFilter === 'family') {
+      const familyGoals = goals.filter(
+        (g) =>
+          g.accountId === 'acc_parent_01' ||
+          g.accountId === 'acc_family_01' ||
+          g.category === 'Education' ||
+          g.category === 'Travel'
+      );
+      return [
+        {
+          id: 'family_ledger',
+          title: 'Household & Teen Ledger',
+          desc: 'Parent vault and teen wallet spending statement',
+          tag: 'Ledger',
+          headers: ['Date', 'Merchant', 'Category', 'Wallet', 'Type', 'Amount (INR)', 'Status'],
+          rows: txnRows(portalTransactions),
+        },
+        {
+          id: 'family_allowances',
+          title: 'Teen Allowances & Caps',
+          desc: 'Monthly pocket money, spending limits & blocked categories',
+          tag: 'Governance',
+          headers: ['Member', 'Allowance (INR)', 'Frequency', 'Cap (INR)', 'Status', 'Restrictions'],
+          rows: allowances.map((a) => [
+            a.memberName,
+            (a.monthlyAllowancePaise / 100).toFixed(2),
+            a.frequency,
+            (a.spendingLimitPaise / 100).toFixed(2),
+            a.status,
+            a.categoryRestrictions.join('; ') || 'None',
+          ]),
+        },
+        {
+          id: 'family_approvals',
+          title: 'Purchase Approval Decisions',
+          desc: 'Teen purchase requests, guardian verdicts & notes',
+          tag: 'Approvals',
+          headers: ['Date', 'Teen', 'Merchant', 'Category', 'Amount (INR)', 'Decision'],
+          rows: approvals.map((req) => [
+            formatDateShort(req.requestDate),
+            req.teenName,
+            req.merchant,
+            req.category,
+            (req.requestedAmountPaise / 100).toFixed(2),
+            req.status,
+          ]),
+        },
+        {
+          id: 'family_goals',
+          title: 'Shared Family Goals',
+          desc: 'Education & household milestone funding progress',
+          tag: 'Planning',
+          headers: ['Goal', 'Category', 'Saved (INR)', 'Target (INR)', 'Target Date', 'Priority'],
+          rows: familyGoals.map((g) => [
+            g.name,
+            g.category,
+            (g.savedAmountPaise / 100).toFixed(2),
+            (g.targetAmountPaise / 100).toFixed(2),
+            formatDateShort(g.targetDate),
+            g.priority,
+          ]),
+        },
+      ];
+    }
+
+    if (portalFilter === 'business') {
+      return [
+        {
+          id: 'business_ledger',
+          title: 'Business Cash-Flow Statement',
+          desc: 'Operating collections, supplier payments & inflows',
+          tag: 'Ledger',
+          headers: ['Date', 'Counterparty', 'Category', 'Account', 'Type', 'Amount (INR)', 'Status'],
+          rows: txnRows(portalTransactions),
+        },
+        {
+          id: 'business_ar_ap',
+          title: 'Receivables & Payables (AR/AP)',
+          desc: 'Customer invoices due & scheduled supplier bills',
+          tag: 'AR / AP',
+          headers: ['Type', 'Party', 'Reference', 'Due Date', 'Amount (INR)', 'Status'],
+          rows: [
+            ...receivables.map((r) => [
+              'Receivable',
+              r.customer,
+              r.invoiceNumber,
+              formatDateShort(r.dueDate),
+              (r.amountDuePaise / 100).toFixed(2),
+              r.paymentStatus,
+            ]),
+            ...payables.map((p) => [
+              'Payable',
+              p.supplier,
+              p.billNumber,
+              formatDateShort(p.dueDate),
+              (p.amountPaise / 100).toFixed(2),
+              p.status,
+            ]),
+          ],
+        },
+        {
+          id: 'business_inventory',
+          title: 'Inventory Valuation Sheet',
+          desc: 'SKU stock counts, unit cost & reorder warnings',
+          tag: 'Inventory',
+          headers: ['SKU', 'Product', 'Stock', 'Reorder Level', 'Unit Cost (INR)', 'Status'],
+          rows: inventory.map((i) => [
+            i.sku,
+            i.productName,
+            i.currentStock,
+            i.reorderLevel,
+            (i.unitCostPaise / 100).toFixed(2),
+            i.status,
+          ]),
+        },
+        {
+          id: 'business_anomalies',
+          title: 'Business Risk Audit',
+          desc: 'Duplicate payment checks & vendor risk flags',
+          tag: 'Audit',
+          headers: ['Alert ID', 'Vendor', 'Amount (INR)', 'Risk Score', 'Status', 'Reason'],
+          rows: anomalyRows(portalAnomalies),
+        },
+      ];
+    }
+
+    return [
+      {
+        id: 'unified_ledger',
+        title: 'Consolidated Account Statement',
+        desc: 'All personal, family & business transactions',
+        tag: 'All Ledger',
+        headers: ['Date', 'Merchant', 'Category', 'Account', 'Type', 'Amount (INR)', 'Status'],
+        rows: txnRows(transactions),
+      },
+      {
+        id: 'unified_accounts',
+        title: 'Account Balance Summary',
+        desc: 'Consolidated balances across every linked vault',
+        tag: 'Accounts',
+        headers: ['Account', 'Portal', 'Balance (INR)', 'Inflow (INR)', 'Outflow (INR)'],
+        rows: accounts.map((a) => [
+          a.name,
+          a.type.replace('_', ' '),
+          (a.balancePaise / 100).toFixed(2),
+          (a.monthlyInflowPaise / 100).toFixed(2),
+          (a.monthlyOutflowPaise / 100).toFixed(2),
+        ]),
+      },
+      {
+        id: 'unified_investments',
+        title: 'Investment Portfolio Report',
+        desc: 'Complete holdings, cost basis & annualized CAGR',
+        tag: 'Wealth',
+        headers: ['Holding', 'Category', 'Invested (INR)', 'Current Value (INR)', 'CAGR'],
+        rows: investments.map((inv) => [
+          inv.name,
+          inv.category,
+          (inv.investedPaise / 100).toFixed(2),
+          (inv.currentValuePaise / 100).toFixed(2),
+          `${inv.cagrPct}%`,
+        ]),
+      },
+      {
+        id: 'unified_anomalies',
+        title: 'Anomaly Audit Report',
+        desc: 'All security alerts, risk scores & investigation verdicts',
+        tag: 'Audit',
+        headers: ['Alert ID', 'Merchant', 'Amount (INR)', 'Risk Score', 'Status', 'Reason'],
+        rows: anomalyRows(anomalies),
+      },
+    ];
+  }, [
+    portalFilter,
+    portalTransactions,
+    portalAnomalies,
+    portalAccountIds,
+    budgets,
+    investments,
+    goals,
+    allowances,
+    approvals,
+    receivables,
+    payables,
+    inventory,
+    transactions,
+    accounts,
+    anomalies,
+  ]);
+
+  const activeReport = reports.find((r) => r.id === selectedReportId) ?? reports[0];
+
+  const portalSummary = useMemo(() => {
+    const portalBalancePaise = portalAccounts.reduce((s, a) => s + a.balancePaise, 0);
+    const portalVolumePaise = portalTransactions.reduce((s, t) => s + t.amountPaise, 0);
+    const meta = PORTAL_META[portalFilter];
+
+    if (portalFilter === 'personal') {
+      const inflow = portalAccounts.reduce((s, a) => s + a.monthlyInflowPaise, 0);
+      const outflow = portalAccounts.reduce((s, a) => s + a.monthlyOutflowPaise, 0);
+      const net = formatINR(inflow - outflow);
+      return {
+        kpis: [
+          { label: 'Personal Cash', value: formatINR(portalBalancePaise) },
+          { label: 'Net Monthly Flow', value: net },
+          { label: 'Tracked Spend', value: formatINR(outflow) },
+        ],
+        summaryText: {
+          English: `Personal balance stands at ${formatINR(portalBalancePaise)} with ${net} monthly net savings across ${portalTransactions.length} transactions.`,
+          Tamil: `தனிப்பட்ட இருப்பு ${formatINR(portalBalancePaise)} • மாதாந்திர நிகர சேமிப்பு ${net} (${portalTransactions.length} பரிவர்த்தனைகள்).`,
+          Hindi: `व्यक्तिगत शेष ${formatINR(portalBalancePaise)} • मासिक शुद्ध बचत ${net} (${portalTransactions.length} लेन-देन).`,
+        },
+        meta,
+      };
+    }
+
+    if (portalFilter === 'family') {
+      const pending = approvals.filter((a) => a.status === 'pending').length;
+      return {
+        kpis: [
+          { label: 'Family Vault Total', value: formatINR(family.totalBalancePaise || portalBalancePaise) },
+          { label: 'Monthly Allowances', value: formatINR(family.combinedAllowancePaise) },
+          { label: 'Pending Approvals', value: String(pending) },
+        ],
+        summaryText: {
+          English: `Family vault holds ${formatINR(family.totalBalancePaise || portalBalancePaise)} with ${formatINR(family.combinedAllowancePaise)} allocated to teen allowances and ${pending} pending approval${pending === 1 ? '' : 's'}.`,
+          Tamil: `குடும்ப நிதி இருப்பு ${formatINR(family.totalBalancePaise || portalBalancePaise)} • இளைஞர் உதவித்தொகை ${formatINR(family.combinedAllowancePaise)} • நிலுவை ஒப்புதல்கள்: ${pending}.`,
+          Hindi: `पारिवारिक कुल शेष ${formatINR(family.totalBalancePaise || portalBalancePaise)} • किशोर भत्ता ${formatINR(family.combinedAllowancePaise)} • लंबित स्वीकृतियाँ: ${pending}.`,
+        },
+        meta,
+      };
+    }
+
+    if (portalFilter === 'business') {
+      return {
+        kpis: [
+          { label: 'Operating Cash', value: formatINR(business.availableCashPaise || portalBalancePaise) },
+          { label: 'Pending Receivables', value: formatINR(business.pendingReceivablesPaise) },
+          { label: 'Inventory Value', value: formatINR(business.inventoryValuePaise) },
+        ],
+        summaryText: {
+          English: `${business.name} holds ${formatINR(business.availableCashPaise || portalBalancePaise)} operating cash, ${formatINR(business.pendingReceivablesPaise)} pending receivables, and ${formatINR(business.inventoryValuePaise)} in SKU stock.`,
+          Tamil: `${business.name} வணிக இருப்பு ${formatINR(business.availableCashPaise || portalBalancePaise)} • வரவேண்டிய தொகை ${formatINR(business.pendingReceivablesPaise)} • சரக்கு மதிப்பு ${formatINR(business.inventoryValuePaise)}.`,
+          Hindi: `${business.name} कार्यशील नकदी ${formatINR(business.availableCashPaise || portalBalancePaise)} • बकाया प्राप्य ${formatINR(business.pendingReceivablesPaise)} • इन्वेंटरी मूल्य ${formatINR(business.inventoryValuePaise)}.`,
+        },
+        meta,
+      };
+    }
+
+    return {
+      kpis: [
+        { label: 'Consolidated Cash', value: formatINR(portalBalancePaise) },
+        { label: 'Ledger Volume', value: formatINR(portalVolumePaise) },
+        { label: 'Open Anomalies', value: String(anomalies.filter((a) => a.status === 'pending').length) },
+      ],
+      summaryText: {
+        English: `Consolidated cash across ${accounts.length} accounts is ${formatINR(portalBalancePaise)} with ${formatINR(portalVolumePaise)} in tracked volume.`,
+        Tamil: `அனைத்து கணக்குகளிலும் மொத்த இருப்பு ${formatINR(portalBalancePaise)} • மொத்த பரிவர்த்தனை மதிப்பு ${formatINR(portalVolumePaise)}.`,
+        Hindi: `सभी खातों में कुल नकदी ${formatINR(portalBalancePaise)} • कुल लेन-देन राशि ${formatINR(portalVolumePaise)}.`,
+      },
+      meta,
+    };
+  }, [
+    portalFilter,
+    portalAccounts,
+    portalTransactions,
+    approvals,
+    family,
+    business,
+    accounts.length,
+    anomalies,
+  ]);
+
+  const handleDownloadCsv = (report: ReportDataset) => {
+    downloadCSV(`finnexus-${report.id}.csv`, report.headers, report.rows);
+    pushToast({
+      title: 'Report exported',
+      description: `${report.title} (${report.rows.length} rows) saved as CSV.`,
+      variant: 'success',
+    });
   };
 
-  const [bilingualLang, setBilingualLang] = useState<'English' | 'Tamil' | 'Hindi'>('English');
-  const [previewReport, setPreviewReport] = useState(REPORT_TYPES[0]);
-
-  const handleDownloadReportCsv = (reportId: string) => {
-    if (reportId === 'inventory_report') {
-      downloadCSV(
-        'finnexus-inventory-report.csv',
-        ['SKU', 'Product', 'Stock', 'Reorder Level', 'Unit Cost (INR)', 'Status'],
-        inventory.map((i) => [i.sku, i.productName, i.currentStock, i.reorderLevel, (i.unitCostPaise / 100).toFixed(2), i.status])
-      );
-    } else if (reportId === 'anomaly_report') {
-      downloadCSV(
-        'finnexus-anomaly-report.csv',
-        ['Alert ID', 'Merchant', 'Amount (INR)', 'Score', 'Status', 'Reason'],
-        anomalies.map((a) => [a.id, a.merchant, (a.amountPaise / 100).toFixed(2), a.riskScore, a.status, a.reason])
-      );
-    } else {
-      downloadCSV(
-        `finnexus-${reportId}.csv`,
-        ['ID', 'Merchant', 'Category', 'Account', 'Type', 'Amount (INR)', 'Status', 'Date'],
-        transactions.map((t) => [t.id, t.merchant, t.category, t.accountName, t.type, (t.amountPaise / 100).toFixed(2), t.status, t.date])
-      );
-    }
-    pushToast({ title: 'CSV report downloaded', description: `Exported ${reportId}.csv`, variant: 'success' });
+  const handlePrintPdf = () => {
+    if (typeof window !== 'undefined') window.print();
   };
 
   const handlePrintPdf = () => {
