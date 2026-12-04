@@ -180,9 +180,9 @@ function BusinessContent() {
 
       {/* Revenue Analytics & Cash Flow */}
       {(activeTab === 'overview' || activeTab === 'sales' || activeTab === 'cashflow') && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
           <PanelCard
-            className="xl:col-span-6"
+            className="xl:col-span-6 flex flex-col h-full"
             title="Daily Sales & Revenue Trend"
             subtitle="B2B order velocity & top product sales"
           >
@@ -201,7 +201,10 @@ function BusinessContent() {
               </ResponsiveContainer>
             </div>
             <div className="mt-3 space-y-1.5">
-              {sales.map((s) => (
+              {[...sales]
+                .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
+                .slice(0, 5)
+                .map((s) => (
                 <div key={s.id} className="flex items-center justify-between text-xs surface-elevated rounded-lg px-3 py-2">
                   <div>
                     <span className="font-medium">{s.productName}</span>
@@ -217,7 +220,7 @@ function BusinessContent() {
           </PanelCard>
 
           <PanelCard
-            className="xl:col-span-6"
+            className="xl:col-span-6 flex flex-col h-full"
             title="Business Cash Flow (Actual vs Projected)"
             subtitle="Distinguishable historical balances & projected closing trajectory"
           >
@@ -239,7 +242,7 @@ function BusinessContent() {
             <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div className="surface-elevated rounded-lg p-2.5">
                 <div className="text-[10px] text-[var(--text-muted)]">Opening Balance</div>
-                <div className="font-mono font-semibold">₹7,80,000</div>
+                <div className="font-mono font-semibold">{formatINR(openingBalancePaise)}</div>
               </div>
               <div className="surface-elevated rounded-lg p-2.5">
                 <div className="text-[10px] text-[var(--text-muted)]">Incoming Collections</div>
@@ -247,7 +250,7 @@ function BusinessContent() {
               </div>
               <div className="surface-elevated rounded-lg p-2.5">
                 <div className="text-[10px] text-[var(--text-muted)]">Projected Closing</div>
-                <div className="font-mono font-semibold text-[#9B7CFF]">₹8,10,000</div>
+                <div className="font-mono font-semibold text-[#9B7CFF]">{formatINR(projectedClosingPaise)}</div>
               </div>
             </div>
           </PanelCard>
@@ -336,9 +339,9 @@ function BusinessContent() {
 
       {/* Receivables & Payables */}
       {(activeTab === 'overview' || activeTab === 'ar-ap') && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
           <PanelCard
-            className="xl:col-span-7"
+            className="xl:col-span-7 flex flex-col h-full"
             title="Receivables & Aging Buckets"
             subtitle="Track overdue customer invoices and simulate collection settlement"
           >
@@ -382,7 +385,7 @@ function BusinessContent() {
           </PanelCard>
 
           <PanelCard
-            className="xl:col-span-5"
+            className="xl:col-span-5 flex flex-col h-full"
             title="Payables & Supplier Schedule"
             subtitle="Track upcoming and overdue supplier bills"
           >
@@ -416,40 +419,6 @@ function BusinessContent() {
             </div>
           </PanelCard>
         </div>
-      )}
-
-      {/* Business Expense Management */}
-      {(activeTab === 'overview' || activeTab === 'expenses') && (
-        <PanelCard title="Business Expense Ledger" subtitle="Supplier, equipment & operating outflows">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                  <th className="py-2 pr-3">Supplier / Merchant</th>
-                  <th className="py-2 pr-3">Category</th>
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {(LIVE ? businessExpenses.slice(0, 30) : businessExpenses).map((e) => (
-                  <tr key={e.id}>
-                    <td className="py-2.5 pr-3 font-medium">{e.merchant}</td>
-                    <td className="py-2.5 pr-3">{e.category}</td>
-                    <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{formatDateShort(e.date)}</td>
-                    <td className="py-2.5 pr-3">
-                      <StatusPill variant={e.status === 'flagged' ? 'danger' : 'success'}>
-                        {e.status === 'flagged' ? <><AlertTriangle className="h-3 w-3" /> flagged</> : e.status}
-                      </StatusPill>
-                    </td>
-                    <td className="py-2.5 text-right font-mono font-semibold">{formatINR(e.amountPaise)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </PanelCard>
       )}
     </div>
   );
