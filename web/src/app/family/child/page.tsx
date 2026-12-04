@@ -841,128 +841,95 @@ export default function ChildFamilyPage() {
           title="My Parent Replies"
           subtitle="See approved treats & notes"
         >
-          <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+          <div className="flex-1 space-y-2 overflow-y-auto max-h-48 pr-1 text-xs">
             {myApprovals.map((req) => (
-              <div key={req.id} className="rounded-xl surface-elevated p-3.5 text-xs space-y-1.5">
+              <div key={req.id} className="rounded-xl surface-elevated p-2.5 space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="font-semibold">
-                    {req.merchant} <span className="text-[var(--text-muted)] font-normal">• {req.category}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[#38D9FF]">
-                      {formatINR(req.requestedAmountPaise)}
-                    </span>
+                  <span className="font-semibold truncate">{req.merchant}</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono text-[#38D9FF] font-bold">{formatINR(req.requestedAmountPaise)}</span>
                     <StatusPill
                       variant={
                         req.status === 'approved'
                           ? 'success'
                           : req.status === 'rejected'
-                          ? 'danger'
-                          : req.status === 'info_requested'
-                          ? 'info'
-                          : 'warning'
+                            ? 'danger'
+                            : 'warning'
                       }
                     >
                       {req.status.replace('_', ' ')}
                     </StatusPill>
                   </div>
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">“{req.reason}”</p>
                 {req.parentNote && (
-                  <div className="rounded-lg bg-[#FFB547]/10 text-[#FFB547] px-2.5 py-1.5 text-[11px]">
-                    Parent reply: {req.parentNote}
-                  </div>
+                  <p className="text-[11px] text-[#FFB547]">Parent note: {req.parentNote}</p>
                 )}
                 <div className="text-[10px] text-[var(--text-muted)]">{formatDateTime(req.requestDate)}</div>
               </div>
             ))}
             {myApprovals.length === 0 && (
-              <div className="text-xs text-[var(--text-muted)] py-6 text-center">
-                No purchase requests submitted yet for {selectedTeen.name}.
+              <div className="text-[var(--text-muted)] py-8 text-center">
+                No ask cards sent yet — tap Send Ask Card when you need approval!
               </div>
             )}
           </div>
         </PanelCard>
-      </div>
 
-      {/* Spending Breakdown + Badges + AI Coach */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <PanelCard className="xl:col-span-4" title="My Spending Breakdown" subtitle="Allowance usage by category">
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={spendingChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                <XAxis dataKey="label" stroke="#64748B" fontSize={10} />
-                <YAxis stroke="#64748B" fontSize={10} tickFormatter={(v) => `₹${v}`} />
-                <Tooltip formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`} contentStyle={{ backgroundColor: '#151B29', borderRadius: '10px', fontSize: '12px' }} />
-                <Bar dataKey="amount" fill="#9B7CFF" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] space-y-1.5 text-xs">
-            <div className="text-[11px] font-semibold text-[var(--text-muted)]">RECENT ACTIVITY</div>
-            {myTransactions.map((tx) => (
-              <div key={tx.id} className="flex justify-between">
-                <span className="truncate pr-2">{tx.merchant}</span>
-                <span className="font-mono">{formatINR(tx.amountPaise)}</span>
-              </div>
-            ))}
-            {myTransactions.length === 0 && (
-              <div className="text-[11px] text-[var(--text-muted)]">No direct card debits this week.</div>
-            )}
-          </div>
-        </PanelCard>
+        <PanelCard
+          className="xl:col-span-4 flex flex-col h-full"
+          title={`${activeBuddy.symbol} Ask ${activeBuddy.label}`}
+          subtitle="Tap a quick question or type your own"
+        >
+          <div className="flex-1 flex flex-col justify-between space-y-2 text-xs">
+            <div className="flex flex-wrap gap-1">
+              {[
+                'How fast for Bicycle?',
+                'Am I spending too much on snacks?',
+                'How to get more Stars?',
+              ].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => askBuddy(q)}
+                  className="px-2 py-1 rounded-lg surface-elevated text-[10.5px] text-[#38D9FF] hover:border-[#38D9FF]/40 border border-transparent"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
 
-        <PanelCard className="xl:col-span-4" title="Achievement Badges" subtitle="Earned by staying under budget & building savings streaks" action={<Award className="h-4 w-4 text-[#FFB547]" />}>
-          <div className="grid grid-cols-2 gap-2.5">
-            {['Savings Champion', 'Budget Master', 'Smart Spender', 'Goal Achiever'].map((badge) => {
-              const earned = selectedTeen.badges?.includes(badge);
-              return (
+            <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+              {coachChat.map((m, i) => (
                 <div
-                  key={badge}
-                  className={`rounded-xl p-3.5 text-center border ${
-                    earned
-                      ? 'bg-[#9B7CFF]/15 border-[#9B7CFF]/40 text-[var(--text-primary)]'
-                      : 'bg-[var(--bg-primary)]/40 border-[var(--border-subtle)] opacity-45'
+                  key={i}
+                  className={`rounded-xl px-2.5 py-1.5 ${
+                    m.from === 'child' ? 'ml-6 bg-[#5378FF]/25' : 'mr-2 surface-elevated text-[var(--text-secondary)]'
                   }`}
                 >
-                  <Sparkles className="h-4 w-4 mx-auto mb-1.5 text-[#9B7CFF]" />
-                  <div className="text-xs font-semibold">{badge}</div>
-                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">{earned ? 'Unlocked' : 'In Progress'}</div>
+                  {m.text}
                 </div>
-              );
-            })}
-          </div>
-          <div className="mt-3 rounded-xl surface-elevated p-3 text-[11px] text-[var(--text-secondary)]">
-            <span className="font-semibold text-[#FF5B70]">Blocked Categories:</span>{' '}
-            {selectedTeen.blockedCategories.join(', ') || 'None'}
-          </div>
-        </PanelCard>
+              ))}
+            </div>
 
-        <PanelCard className="xl:col-span-4 flex flex-col justify-between" title="Teen Money Coach" subtitle="Ask anything about saving or budgeting">
-          <div className="space-y-2 max-h-52 overflow-y-auto pr-1 mb-3">
-            {coachChat.map((m, i) => (
-              <div
-                key={i}
-                className={`rounded-xl px-3 py-2 text-xs ${
-                  m.from === 'child' ? 'ml-6 bg-[#5378FF]/25' : 'mr-4 surface-elevated text-[var(--text-secondary)]'
-                }`}
-              >
-                {m.text}
-              </div>
-            ))}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                askBuddy(coachInput);
+                setCoachInput('');
+              }}
+              className="flex gap-2"
+            >
+              <input
+                value={coachInput}
+                onChange={(e) => setCoachInput(e.target.value)}
+                placeholder={`Chat with ${activeBuddy.label}...`}
+                className="flex-1 rounded-lg surface-elevated px-3 py-1.5 text-xs"
+              />
+              <button type="submit" className="px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12]">
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
           </div>
-          <form onSubmit={handleCoachAsk} className="flex gap-2">
-            <input
-              value={coachInput}
-              onChange={(e) => setCoachInput(e.target.value)}
-              placeholder="Ask how to save for your next goal..."
-              className="flex-1 rounded-lg surface-elevated px-3 py-2 text-xs"
-            />
-            <button type="submit" className="px-3 py-2 rounded-lg bg-[#38D9FF] text-[#080B12]">
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          </form>
         </PanelCard>
       </div>
     </div>
