@@ -263,3 +263,136 @@ export function AnomalyRiskGraph({
     };
   }, [activeAlert, anomalies, transactions, accounts]);
 
+  const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const hoveredNode = hoveredId ? nodeMap.get(hoveredId) : null;
+
+  const isEdgeHighlighted = (edge: GraphEdge) => {
+    if (!hoveredId) return true;
+    if (edge.source === hoveredId || edge.target === hoveredId) return true;
+    const hovered = nodeMap.get(hoveredId);
+    if (hovered?.col === 0 || hovered?.col === 2) return true;
+    return false;
+  };
+
+  const isNodeHighlighted = (node: GraphNode) => {
+    if (!hoveredId || node.id === hoveredId) return true;
+    return edges.some(
+      (e) =>
+        isEdgeHighlighted(e) &&
+        ((e.source === hoveredId && e.target === node.id) ||
+          (e.target === hoveredId && e.source === node.id))
+    );
+  };
+
+  const linkGen = d3.linkHorizontal();
+
+  if (!activeAlert) {
+    return <div className="text-xs text-[var(--text-muted)] py-6">Select an alert above to visualize transaction relationships.</div>;
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto">
+        <svg viewBox={`0 0 940 ${viewHeight}`} className="w-full min-w-[700px]" style={{ height: `${Math.min(280, viewHeight)}px` }}>
+          {/* Column Labels */}
+          {[
+            { label: '1. ACCOUNT', x: 20 },
+            { label: '2. FLAGGED & RELATED TXNS', x: 245 },
+            { label: '3. MERCHANT', x: 495 },
+            { label: '4. RISK SIGNALS', x: 735 },
+          ].map((c) => (
+            <text key={c.label} x={c.x} y={16} fill="#64748B" fontSize="9.5" fontWeight="700">
+              {c.label}
+            </text>
+          ))}
+
+          {/* Curved Interactive Flow Links */}
+          {edges.map((edge) => {
+            const s = nodeMap.get(edge.source);
+            const t = nodeMap.get(edge.target);
+            if (!s || !t) return null;
+            const pathD =
+              linkGen({
+                source: [s.x + s.w, s.y + s.h / 2],
+                target: [t.x, t.y + t.h / 2],
+              }) || '';
+            const highlighted = isEdgeHighlighted(edge);
+            return (
+              <g key={edge.id}>
+                <path
+                  d={pathD}
+                  fill="none"
+                  stroke={edge.color}
+                  strokeWidth={edge.dashed ? 1.8 : 2.6}
+                  strokeDasharray={edge.dashed ? '5 4' : undefined}
+                  strokeOpacity={highlighted ? 0.78 : 0.14}
+                  className="transition-opacity duration-200"
+                />
+                {highlighted && !edge.dashed && (
+                  <circle r="3" fill={edge.color}>
+                    <animateMotion dur="2.2s" repeatCount="indefinite" path={pathD} />
+                  </circle>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Dynamic Nodes */}
+          {nodes.map((node) => {
+            const active = isNodeHighlighted(node);
+            const isHovered = hoveredId === node.id;
+            const clickable = Boolean(node.alertRef && node.alertRef.id !== activeAlert.id);
+            return (
+              <g
+                key={node.id}
+                onMouseEnter={() => setHoveredId(node.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                onClick={() => {
+                  if (clickable && node.alertRef) onSelectAlert(node.alertRef);
+                }}
+                className={clickable ? 'cursor-pointer' : 'cursor-default'}
+                style={{ opacity: active ? 1 : 0.35, transition: 'opacity 180ms ease' }}
+              >
+                <rect
+                  x={node.x}
+                  y={node.y}
+                  width={node.w}
+                  height={node.h}
+                  rx={10}
+                  fill={isHovered ? '#202A3A' : '#151B29'}
+                  stroke={node.stroke}
+                  strokeWidth={isHovered ? 2.2 : 1.4}
+                />
+                <text x={node.x + 12} y={node.y + (node.h > 48 ? 22 : 18)} fill="#F1F5F9" fontSize="11" fontWeight="600">
+                  {node.title}
+                </text>
+                <text x={node.x + 12} y={node.y + (node.h > 48 ? 39 : 32)} fill={node.col === 1 ? node.stroke : '#94A3B8'} fontSize="9.5">
+                  {node.subtitle}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Live Hover / Graph Status Bar */}
+      <div className="rounded-xl surface-elevated px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="text-[var(--text-secondary)]">
+          {hoveredNode ? (
+            <>
+              <strong className="text-[var(--text-primary)]">{hoveredNode.title}</strong>
+              <span className="mx-2 text-[var(--text-muted)]">•</span>
+              <span>{hoveredNode.detail}</span>
+            </>
+          ) : (
+            summaryNote
+          )}
+        </span>
+        <span className="text-[11px] text-[var(--text-muted)]">
+          Hover nodes to trace risk path • Click linked alerts to switch
+        </span>
+      </div>
+    </div>
+  );
+}
+
