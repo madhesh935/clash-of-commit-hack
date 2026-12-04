@@ -1,8 +1,8 @@
 'use client';
 
-import React, { Suspense, useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BellRing, Plus, Wallet } from 'lucide-react';
+import { BellRing, CheckCircle2, Mic, MicOff, Plus, Wallet } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -17,6 +17,11 @@ import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateShort, formatINR } from '@/lib/format';
 import { SpendingHeatmapD3 } from '@/components/visualization/SpendingHeatmapD3';
+import {
+  getSpeechRecognitionCtor,
+  parseVoiceTransaction,
+  type SpeechRecognitionLike,
+} from '@/lib/voiceTransaction';
 import type { Transaction } from '@/types';
 
 /** Rupees spent per day (last 7) or per week (last 4), oldest first. */
@@ -53,11 +58,17 @@ function PersonalContent() {
     transactions: allTransactions,
     budgets: allBudgets,
     subscriptions,
+    addTransaction,
     setAddTxnModalOpen,
     setAddBudgetModalOpen,
     updateBudgetLimit,
     toggleSubscriptionStatus,
+    pushToast,
   } = useFinNexusStore();
+
+  const [voiceText, setVoiceText] = useState('');
+  const [voiceActive, setVoiceActive] = useState(false);
+  const voiceRef = useRef<SpeechRecognitionLike | null>(null);
 
   // Live data covers every account; this page is about the personal one.
   const transactions = useMemo(
@@ -89,26 +100,7 @@ function PersonalContent() {
   const budgetUtilPct = (budgetTotalSpent / Math.max(1, budgetTotalLimit)) * 100;
 
   const analyticsSeries = useMemo(() => {
-    if (LIVE && analyticsPeriod !== 'monthly') return spendingByPeriod(transactions, analyticsPeriod);
-    if (analyticsPeriod === 'daily') {
-      return [
-        { label: 'Mon', spend: 1850 },
-        { label: 'Tue', spend: 1420 },
-        { label: 'Wed', spend: 2150 },
-        { label: 'Thu', spend: 1980 },
-        { label: 'Fri', spend: 3420 },
-        { label: 'Sat', spend: 4650 },
-        { label: 'Sun', spend: 2890 },
-      ];
-    }
-    if (analyticsPeriod === 'weekly') {
-      return [
-        { label: 'Week 1', spend: 19200 },
-        { label: 'Week 2', spend: 15800 },
-        { label: 'Week 3', spend: 17400 },
-        { label: 'Week 4', spend: 15600 },
-      ];
-    }
+    if (analyticsPeriod !== 'monthly') return spendingByPeriod(transactions, analyticsPeriod);
     return budgets.map((b) => ({
       label: b.category.split(' ')[0],
       spend: Math.round(b.spentPaise / 100),
