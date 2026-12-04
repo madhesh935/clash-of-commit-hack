@@ -12,16 +12,17 @@ export default function FamilyGatewayPage() {
   const pendingCount = approvals.filter((a) => a.status === 'pending').length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Family Planning & Governance</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Family Finance</h1>
         <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-          Select a portal below. Parent governance controls are protected by a Guardian Secret Key.
+          Choose Parent controls or the Child & Teen hub below.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
         <PanelCard
+          className="flex flex-col h-full"
           title="Parent Governance Portal"
           subtitle="Protected by Guardian Secret Key"
           action={
@@ -62,6 +63,7 @@ export default function FamilyGatewayPage() {
         </PanelCard>
 
         <PanelCard
+          className="flex flex-col h-full"
           title="Child & Teen Hub"
           subtitle="Pocket money, purchase requests & money coach"
           action={<StatusPill variant="info">Open Access</StatusPill>}
