@@ -27,23 +27,53 @@ interface ChatMessage {
   actionLink?: { label: string; href: string };
 }
 
-type LanguageOption = 'English' | 'Tamil' | 'Hindi' | 'Hinglish';
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
 
-const SUGGESTED_PROMPTS = [
-  'Can I afford to buy a car next year?',
-  'Why did my expenses increase this month?',
-  'How much should I save every month?',
-  'Am I ready for retirement?',
-  'Explain SIP in simple Tamil.',
-];
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  0: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+const SPEECH_LANG_MAP: Record<LanguageOption, string> = {
+  English: 'en-IN',
+  Tamil: 'ta-IN',
+  Hindi: 'hi-IN',
+  Hinglish: 'en-IN',
+};
+
+type LanguageOption = 'English' | 'Tamil' | 'Hindi' | 'Hinglish';
 
 export default function AIAssistantPage() {
   const {
     accounts,
     budgets,
+    approvals,
+    anomalies,
     journals,
     addJournalEntry,
-    addTransaction,
     pushToast,
   } = useFinNexusStore();
 
@@ -52,6 +82,8 @@ export default function AIAssistantPage() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [micActive, setMicActive] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState('');
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const messagesListRef = useRef<HTMLDivElement | null>(null);
 
   // Journal form
   const [journalTitle, setJournalTitle] = useState('');
@@ -60,31 +92,31 @@ export default function AIAssistantPage() {
   const msgSeqRef = useRef(2);
 
   const personal = accounts.find((a) => a.id === 'acc_personal_01');
-  const personalBalance = personal?.balancePaise ?? 48_500_000;
+  const personalBalance = personal?.balancePaise ?? 0;
+  const personalInflow = personal?.monthlyInflowPaise ?? 0;
+  const personalOutflow = personal?.monthlyOutflowPaise ?? 0;
+  const netMonthlyPaise = personalInflow - personalOutflow;
+  const savingsRatePct = personalInflow > 0 ? Math.max(0, Math.round((netMonthlyPaise / personalInflow) * 100)) : 0;
+  const personalBudgets = budgets.filter((b) => b.accountId === 'acc_personal_01');
+  const activeBudgets = personalBudgets.length ? personalBudgets : budgets;
+  const underBudgetCount = activeBudgets.filter((b) => b.spentPaise <= b.limitPaise).length;
+  const pendingApprovalCount = approvals.filter((a) => a.status === 'pending').length;
+  const pendingAnomalyCount = anomalies.filter((a) => a.status === 'pending').length;
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'm1',
-      sender: 'ai',
-      language: 'English',
-      text: "Hello Arjun — you've made steady progress towards your savings goals this month, lifting your personal savings rate to 31%. How would you like to plan today?",
-      chartData: [
-        { name: 'Income', value: 110000 },
-        { name: 'Expenses', value: 68000 },
-        { name: 'Saved', value: 42000 },
-      ],
-      actionLink: { label: 'View Personal Finance', href: '/personal' },
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   useEffect(() => {
-    if (!LIVE) return;
-    askCompanion('', 'English')
-      .then((reply) => setMessages((prev) => prev.map((m) => (m.id === 'm1' ? { ...m, ...reply } : m))))
-      .catch(() =>
-        setMessages((prev) => prev.map((m) => (m.id === 'm1' ? { ...m, text: 'I cannot reach your accounts right now.' } : m)))
-      );
+    return () => {
+      recognitionRef.current?.stop();
+    };
   }, []);
+
+  useEffect(() => {
+    const el = messagesListRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+  }, [messages.length, isStreaming]);
 
   const generateResponse = (prompt: string, lang: LanguageOption, id: string): ChatMessage => {
     const p = prompt.toLowerCase();
@@ -194,7 +226,7 @@ export default function AIAssistantPage() {
     }, 550);
   };
 
-  const handleSimulatedVoice = () => {
+  const handleVoiceInput = () => {
     if (micActive) {
       setMicActive(false);
       return;
