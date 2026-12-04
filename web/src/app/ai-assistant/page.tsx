@@ -432,131 +432,84 @@ export default function AIAssistantPage() {
                 </div>
               )}
             </div>
-            <div className="surface-elevated rounded-lg p-2.5">
-              <div className="text-[10px] text-[var(--text-muted)]">Savings Rate</div>
-              <div className="font-mono font-semibold text-[#24D6A1]">31.0% (+7%)</div>
-            </div>
-            <div className="surface-elevated rounded-lg p-2.5">
-              <div className="text-[10px] text-[var(--text-muted)]">Emergency Fund</div>
-              <div className="font-mono font-semibold">72% Funded</div>
-            </div>
-          </div>
 
-          {/* Messages */}
-          <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1 mb-4">
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`flex gap-2.5 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+            {/* Pinned Bottom Composer */}
+            <div className="mt-auto pt-3 border-t border-[var(--border-subtle)] shrink-0">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendMessage();
+                }}
+                className="flex gap-2"
               >
-                {m.sender === 'ai' && (
-                  <div className="h-7 w-7 rounded-lg bg-[#9B7CFF]/20 text-[#9B7CFF] flex items-center justify-center shrink-0 mt-0.5">
-                    <Sparkles className="h-3.5 w-3.5" />
-                  </div>
-                )}
-                <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs space-y-2.5 ${
-                    m.sender === 'user'
-                      ? 'bg-[#5378FF] text-white'
-                      : 'surface-elevated text-[var(--text-primary)]'
+                <input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={`Ask anything in ${language}...`}
+                  className="flex-1 rounded-xl surface-elevated px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#38D9FF]"
+                />
+                <button
+                  type="button"
+                  onClick={handleVoiceInput}
+                  title={micActive ? 'Stop voice input' : `Speak in ${language}`}
+                  aria-label={micActive ? 'Stop voice input' : 'Start voice input'}
+                  className={`px-3 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                    micActive
+                      ? 'bg-[#FF5B70]/20 border-[#FF5B70] text-[#FF5B70] animate-pulse'
+                      : 'surface-elevated border-[var(--border-subtle)] text-[#38D9FF] hover:border-[#38D9FF]/50'
                   }`}
                 >
-                  <p className="leading-relaxed">{m.text}</p>
-                  {m.chartData && (
-                    <div className="h-32 w-full min-w-[240px] bg-[var(--bg-primary)]/50 rounded-xl p-2">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={m.chartData}>
-                          <XAxis dataKey="name" stroke="#64748B" fontSize={10} />
-                          <YAxis stroke="#64748B" fontSize={10} tickFormatter={(v) => `₹${v / 1000}k`} />
-                          <Tooltip formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`} contentStyle={{ backgroundColor: '#151B29', fontSize: '11px', borderRadius: '8px' }} />
-                          <Bar dataKey="value" fill="#38D9FF" radius={[4, 4, 0, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
-                  {m.actionLink && (
-                    <Link
-                      href={m.actionLink.href}
-                      className="inline-block px-2.5 py-1 rounded-lg bg-[#38D9FF]/15 text-[#38D9FF] text-[11px] font-medium hover:underline"
-                    >
-                      {m.actionLink.label} →
-                    </Link>
-                  )}
-                </div>
-              </div>
-            ))}
-            {isStreaming && (
-              <div className="text-xs text-[#9B7CFF] flex items-center gap-2 pl-9">
-                <span className="h-2 w-2 rounded-full bg-[#9B7CFF] animate-ping" />
-                Composing supportive response in {language}...
-              </div>
-            )}
+                  {micActive ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  <span className="hidden sm:inline">{micActive ? 'Listening' : 'Voice'}</span>
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-[#38D9FF] text-[#080B12] text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Send className="h-3.5 w-3.5" /> Ask
+                </button>
+              </form>
+            </div>
           </div>
-
-          {/* Suggested Prompts */}
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {SUGGESTED_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                onClick={() => sendMessage(prompt)}
-                className="px-2.5 py-1 rounded-full surface-elevated text-[11px] text-[var(--text-secondary)] hover:text-[#38D9FF] border border-[var(--border-subtle)]"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-
-          {/* Input */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendMessage();
-            }}
-            className="flex gap-2"
-          >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={`Ask anything in ${language}...`}
-              className="flex-1 rounded-xl surface-elevated px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#38D9FF]"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2.5 rounded-xl bg-[#38D9FF] text-[#080B12] text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <Send className="h-3.5 w-3.5" /> Ask
-            </button>
-          </form>
         </PanelCard>
 
         {/* Right Column: Weekly AI Summary & Daily Financial Journal */}
-        <div className="xl:col-span-4 space-y-4">
+        <div className="xl:col-span-4 space-y-4 h-full min-h-0 xl:overflow-y-auto xl:pr-1">
           <PanelCard
-            title="Weekly AI Summary"
-            subtitle="Supportive reflection on this week's financial habits"
+            title="Live Financial Snapshot"
+            subtitle="Computed from your active accounts & alerts"
             action={<HeartHandshake className="h-4 w-4 text-[#24D6A1]" />}
           >
             <div className="grid grid-cols-2 gap-2.5 text-xs mb-3">
               <div className="surface-elevated rounded-xl p-3">
-                <div className="text-[10px] text-[var(--text-muted)]">Amount Saved</div>
-                <div className="font-mono font-bold text-[#24D6A1] text-sm">₹14,200</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Net Monthly Flow</div>
+                <div className={`font-mono font-bold text-sm ${netMonthlyPaise >= 0 ? 'text-[#24D6A1]' : 'text-[#FF5B70]'}`}>
+                  {formatINR(netMonthlyPaise, { showSign: true })}
+                </div>
               </div>
               <div className="surface-elevated rounded-xl p-3">
-                <div className="text-[10px] text-[var(--text-muted)]">Discretionary Reduced</div>
-                <div className="font-mono font-bold text-[#38D9FF] text-sm">-₹2,400</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Monthly Inflow</div>
+                <div className="font-mono font-bold text-[#38D9FF] text-sm">{formatINR(personalInflow)}</div>
               </div>
               <div className="surface-elevated rounded-xl p-3">
-                <div className="text-[10px] text-[var(--text-muted)]">Budget Adherence</div>
-                <div className="font-mono font-bold text-sm">5 / 6 Categories</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Budgets On Track</div>
+                <div className="font-mono font-bold text-sm">{underBudgetCount} / {activeBudgets.length} Categories</div>
               </div>
               <div className="surface-elevated rounded-xl p-3">
-                <div className="text-[10px] text-[var(--text-muted)]">Milestones Hit</div>
-                <div className="font-mono font-bold text-[#9B7CFF] text-sm">Emergency 72%</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Pending Reviews</div>
+                <div className="font-mono font-bold text-[#9B7CFF] text-sm">
+                  {pendingApprovalCount} Approvals • {pendingAnomalyCount} Alerts
+                </div>
               </div>
             </div>
-            <div className="rounded-xl bg-[#24D6A1]/10 border border-[#24D6A1]/25 p-3 text-xs text-[var(--text-secondary)]">
-              <strong className="text-[#24D6A1]">Suggested Next Action:</strong> Review the pending Cult.fit cancellation and approve Aarav’s Olympiad books request when ready.
-            </div>
+            {(pendingApprovalCount > 0 || pendingAnomalyCount > 0) && (
+              <div className="rounded-xl bg-[#24D6A1]/10 border border-[#24D6A1]/25 p-3 text-xs text-[var(--text-secondary)]">
+                <strong className="text-[#24D6A1]">Action Needed:</strong>{' '}
+                {pendingAnomalyCount > 0 ? `${pendingAnomalyCount} flagged alert(s) awaiting review` : ''}
+                {pendingAnomalyCount > 0 && pendingApprovalCount > 0 ? ' and ' : ''}
+                {pendingApprovalCount > 0 ? `${pendingApprovalCount} family request(s) pending` : ''}.
+              </div>
+            )}
           </PanelCard>
 
           <PanelCard
