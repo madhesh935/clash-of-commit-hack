@@ -7,11 +7,12 @@ import { useFinNexusStore } from '@/store/useFinNexusStore';
 import { LIVE } from '@/services/api/client';
 import { MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { downloadCSV, formatDateTime, formatINR } from '@/lib/format';
+import { AnomalyRiskGraph } from '@/components/visualization/AnomalyRiskGraph';
 import { AnomalyAlert } from '@/types';
 
 export default function AnomaliesPage() {
   const router = useRouter();
-  const { anomalies, updateAnomalyStatus, triggerSandboxScenario } = useFinNexusStore();
+  const { accounts, transactions, anomalies, updateAnomalyStatus, triggerSandboxScenario } = useFinNexusStore();
   const [selected, setSelected] = useState<AnomalyAlert | null>(anomalies[0] ?? null);
   const [noteInput, setNoteInput] = useState('');
 
@@ -54,7 +55,7 @@ export default function AnomaliesPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Fraud & Anomaly Center</h1>
@@ -88,69 +89,45 @@ export default function AnomaliesPage() {
         <MetricKpiCard label="Pending Review" value={stats.pending} accent="#FFB547" />
       </div>
 
-      {/* Table + Investigation Panel */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      {/* Main Content: Interactive Risk Relationship Graph + Side Explanation */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
         <PanelCard
-          className="xl:col-span-7"
-          title="Risk Transaction Table"
-          subtitle="Flagged events require verification — anomalies are not automatically labeled as proven fraud"
+          className="xl:col-span-8 flex flex-col h-full"
+          title="Transaction Relationship Risk Graph"
+          subtitle="Dynamic flow connecting source account, flagged/related transactions, merchant & risk signals"
+          action={
+            anomalies.length > 1 && (
+              <div className="flex flex-wrap gap-1">
+                {anomalies.slice(0, 4).map((a) => {
+                  const isCurrent = activeAlert?.id === a.id;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => setSelected(a)}
+                      className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                        isCurrent
+                          ? 'bg-[#38D9FF] text-[#080B12] font-semibold'
+                          : 'surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {shortId(a.transactionId)}
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          }
+          glass
         >
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                  <th className="py-2 pr-3">Txn ID</th>
-                  <th className="py-2 pr-3">User / Account</th>
-                  <th className="py-2 pr-3">Merchant</th>
-                  <th className="py-2 pr-3">Amount</th>
-                  <th className="py-2 pr-3">Score</th>
-                  <th className="py-2 pr-3">Type</th>
-                  <th className="py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {anomalies.map((a) => (
-                  <tr
-                    key={a.id}
-                    onClick={() => setSelected(a)}
-                    className={`cursor-pointer transition-colors ${
-                      activeAlert?.id === a.id ? 'bg-[#38D9FF]/10' : 'hover:bg-[var(--surface-2)]/60'
-                    }`}
-                  >
-                    <td className="py-2.5 pr-3 font-mono text-[11px]" title={a.transactionId}>{shortId(a.transactionId)}</td>
-                    <td className="py-2.5 pr-3">{a.userName}</td>
-                    <td className="py-2.5 pr-3 font-medium">{a.merchant}</td>
-                    <td className="py-2.5 pr-3 font-mono font-semibold">{formatINR(a.amountPaise)}</td>
-                    <td className="py-2.5 pr-3">
-                      <span
-                        className={`font-mono font-bold ${
-                          a.riskScore >= 80 ? 'text-[#FF5B70]' : a.riskScore >= 60 ? 'text-[#FFB547]' : 'text-[#38D9FF]'
-                        }`}
-                      >
-                        {a.riskScore}/100
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 capitalize">{a.detectionType.replaceAll('_', ' ')}</td>
-                    <td className="py-2.5">
-                      <StatusPill
-                        variant={
-                          a.status === 'reviewed'
-                            ? 'success'
-                            : a.status === 'dismissed'
-                            ? 'neutral'
-                            : 'warning'
-                        }
-                      >
-                        {a.status}
-                      </StatusPill>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {anomalies.length === 0 && (
-              <p className="py-4 text-xs text-[var(--text-muted)]">Nothing has been flagged.</p>
-            )}
+          <div className="flex-1 flex flex-col justify-center">
+            <AnomalyRiskGraph
+              activeAlert={activeAlert}
+              anomalies={anomalies}
+              transactions={transactions}
+              accounts={accounts}
+              onSelectAlert={setSelected}
+            />
           </div>
         </PanelCard>
 
