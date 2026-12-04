@@ -326,14 +326,14 @@ export function CommandCenterView() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                Business Operations Command Center
+                Business Operations
               </h1>
               <StatusPill variant="info" pulse>
                 GSTIN {business.gstin || '29AABCS1429B1ZS'}
               </StatusPill>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-              {business.name} — Working capital, AR/AP collections, critical SKU stock & operational resilience
+              {business.name} — Cash flow, invoices, payables & inventory
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -349,7 +349,7 @@ export function CommandCenterView() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricKpiCard label="Operating Cash" value={<AnimatedINR paise={business.availableCashPaise} compact />} subtitle={formatINR(business.availableCashPaise)} accent="#24D6A1" icon={<Briefcase className="h-4 w-4" />} />
           <MetricKpiCard label="Monthly Revenue" value={<AnimatedINR paise={business.monthlyRevenuePaise} compact />} deltaPct={8.2} accent="#38D9FF" icon={<TrendingUp className="h-4 w-4" />} />
           <MetricKpiCard label="Pending Receivables" value={<AnimatedINR paise={business.pendingReceivablesPaise} compact />} subtitle={`${receivables.filter((r) => r.paymentStatus !== 'paid').length} open invoices`} accent="#FFB547" icon={<AlertTriangle className="h-4 w-4" />} />
@@ -357,9 +357,9 @@ export function CommandCenterView() {
         </div>
 
         {/* 3-Column Bento Operational Layout */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
           <PanelCard
-            className="xl:col-span-5"
+            className="xl:col-span-5 flex flex-col h-full"
             title="Receivables Aging & Payables Watch"
             subtitle="Collect overdue invoices or settle upcoming supplier bills"
             action={<Link href="/business?tab=ar-ap" className="text-xs text-[#38D9FF] hover:underline">Manage AR/AP →</Link>}
@@ -410,7 +410,7 @@ export function CommandCenterView() {
           </PanelCard>
 
           <PanelCard
-            className="xl:col-span-4"
+            className="xl:col-span-4 flex flex-col h-full"
             title="Inventory Reorder Watch"
             subtitle="Quick restock for low-stock SKUs"
             action={<Link href="/business?tab=inventory" className="text-xs text-[#38D9FF] hover:underline">All SKUs →</Link>}
@@ -441,7 +441,7 @@ export function CommandCenterView() {
             </div>
           </PanelCard>
 
-          <PanelCard className="xl:col-span-3" title="Risk & Intelligence Pulse" subtitle="Agents, Anomalies & Forecasting" glass>
+          <PanelCard className="xl:col-span-3 flex flex-col h-full" title="Risk & Intelligence Pulse" subtitle="Agents, Anomalies & Forecasting" glass>
             <div className="space-y-2.5 text-xs">
               <Link href="/anomalies" className="block rounded-xl surface-elevated p-3 hover:border-[#FF5B70]/40 border border-transparent">
                 <div className="flex items-center justify-between">
@@ -500,12 +500,12 @@ export function CommandCenterView() {
   // 3. PERSONAL (AND UNIFIED) WORKSPACE DASHBOARD LAYOUT
   // ============================================================================
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-              {activeContext === 'personal' ? 'Personal Financial Command Center' : 'Unified Financial Command Center'}
+              {activeContext === 'personal' ? 'Personal Finance Overview' : 'Financial Overview'}
             </h1>
             <StatusPill variant="info" pulse>
               Live Telemetry
@@ -513,8 +513,8 @@ export function CommandCenterView() {
           </div>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
             {activeContext === 'personal'
-              ? 'Personal checking, budgets, spending analytics & wealth intelligence (Arjun Sharma)'
-              : 'Your Money. Your Family. Your Business. Your Future. — Unified Financial Intelligence'}
+              ? 'Personal accounts, budgets & wealth summary (Arjun Sharma)'
+              : 'Your personal, family & business accounts in one place'}
           </p>
         </div>
 
@@ -543,9 +543,9 @@ export function CommandCenterView() {
       </div>
 
       {/* 2-Column Asymmetric Layout: Distribution + Budgets & Active SIPs */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
         <PanelCard
-          className="xl:col-span-7"
+          className="xl:col-span-7 flex flex-col h-full"
           title={activeContext === 'personal' ? 'Personal & Wealth Distribution' : 'Account & Wealth Distribution'}
           subtitle={activeContext === 'personal' ? 'Checking, Reserve Vault & Investment Portfolio' : 'Consolidated balances across active accounts'}
           glass
@@ -586,7 +586,7 @@ export function CommandCenterView() {
         </PanelCard>
 
         <PanelCard
-          className="xl:col-span-5"
+          className="xl:col-span-5 flex flex-col h-full"
           title="Budget Pulse & Active SIPs"
           subtitle="Top category limits & recurring mutual fund investments"
           action={<Link href="/personal?tab=budgets" className="text-xs text-[#38D9FF] hover:underline">Manage →</Link>}
