@@ -1,49 +1,392 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Activity, Bot, CheckCircle2, Play, Sparkles, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import * as d3 from 'd3';
+import {
+  Activity,
+  ArrowRight,
+  CheckCircle2,
+  GripHorizontal,
+  Layers,
+  Sparkles,
+} from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatINR } from '@/lib/format';
+import type { AgentRun } from '@/types';
 
-const AGENT_POSITIONS: Record<string, { x: number; y: number; color: string }> = {
-  categorization: { x: 110, y: 70, color: '#38D9FF' },
-  resilience: { x: 110, y: 210, color: '#24D6A1' },
-  anomaly: { x: 310, y: 55, color: '#FF5B70' },
-  family_governance: { x: 310, y: 155, color: '#FFB547' },
-  business_cashflow: { x: 310, y: 255, color: '#5378FF' },
-  forecasting: { x: 520, y: 95, color: '#9B7CFF' },
-  wealth_intel: { x: 520, y: 215, color: '#38D9FF' },
-  insight_narrator: { x: 715, y: 95, color: '#24D6A1' },
-  emotional_life: { x: 715, y: 215, color: '#9B7CFF' },
+interface AgentMeta {
+  name: string;
+  role: string;
+  x: number;
+  y: number;
+  color: string;
+  stage: number;
+  stageLabel: string;
+  description: string;
+  methodology: string;
+}
+
+const DEFAULT_AGENTS: Record<string, AgentMeta> = {
+  categorization: {
+    name: 'Categorizer',
+    role: 'Ledger Classifier',
+    x: 124,
+    y: 135,
+    color: '#38D9FF',
+    stage: 1,
+    stageLabel: 'Stage 1 • Ingest',
+    description:
+      'Automatically assigns standardized accounting and spending categories to every incoming debit, credit, UPI transfer, and card swipe across Personal, Family, and Business vaults.',
+    methodology:
+      'Combines rule-based majority voting across merchant VPA/name patterns, description keywords, and historical vendor classifications to maintain high accuracy.',
+  },
+  resilience: {
+    name: 'Ledger Sync',
+    role: 'Outbox & Replay',
+    x: 124,
+    y: 300,
+    color: '#24D6A1',
+    stage: 1,
+    stageLabel: 'Stage 1 • Ingest',
+    description:
+      'Protects financial data integrity by preventing duplicate charges, resolving interrupted payments, and verifying deterministic ledger balance parity across all accounts.',
+    methodology:
+      'Enforces unique idempotency keys, reconciles pending transactional outbox items, and replays event logs to guarantee zero discrepancy.',
+  },
+  anomaly: {
+    name: 'Risk Check',
+    role: 'Duplicate Guard',
+    x: 362,
+    y: 95,
+    color: '#FF5B70',
+    stage: 2,
+    stageLabel: 'Stage 2 • Checks',
+    description:
+      'Continuously audits live transactions for near-duplicate swipes, rapid payment bursts, abnormal merchant amounts, and unfamiliar first-time vendors.',
+    methodology:
+      'Computes rolling 15-minute merchant similarity hashes and compares transaction Z-scores against 90-day account baselines to raise risk alerts.',
+  },
+  family_governance: {
+    name: 'Family Rules',
+    role: 'Limits & Approvals',
+    x: 362,
+    y: 220,
+    color: '#FFB547',
+    stage: 2,
+    stageLabel: 'Stage 2 • Checks',
+    description:
+      'Evaluates child and teen purchase requests against household guardrails, blocked merchant categories, weekly allowances, and parent approval thresholds.',
+    methodology:
+      'Checks account freeze controls, merchant category policies, and allowance caps in real time, holding over-limit requests for parent sign-off.',
+  },
+  business_cashflow: {
+    name: 'Cashflow',
+    role: 'AR & Inventory',
+    x: 362,
+    y: 345,
+    color: '#5378FF',
+    stage: 2,
+    stageLabel: 'Stage 2 • Checks',
+    description:
+      'Tracks operating liquidity, aging customer invoices, upcoming supplier payables, and critical warehouse SKU reorder thresholds for business operations.',
+    methodology:
+      'Correlates overdue receivables with supplier due dates and real-time inventory velocity to quantify short-term working capital pressure.',
+  },
+  forecasting: {
+    name: 'Forecast',
+    role: 'Cash Predictor',
+    x: 600,
+    y: 135,
+    color: '#9B7CFF',
+    stage: 3,
+    stageLabel: 'Stage 3 • Forecast',
+    description:
+      'Simulates future daily cash balances over 30 to 180 days to identify potential safety-floor breaches or short-term liquidity shortfalls before they occur.',
+    methodology:
+      'Runs seeded Monte Carlo path simulations over 90 days of income/expense history while factoring in collection lags and fixed commitments.',
+  },
+  wealth_intel: {
+    name: 'Wealth',
+    role: 'Portfolio & SIP',
+    x: 600,
+    y: 300,
+    color: '#38D9FF',
+    stage: 3,
+    stageLabel: 'Stage 3 • Forecast',
+    description:
+      'Evaluates mutual fund concentration, SIP overlap, debt-to-income health, and asset allocation drift across long-term investment portfolios.',
+    methodology:
+      'Cross-references underlying equity holdings across active funds and models reallocation options for steadier compounding.',
+  },
+  insight_narrator: {
+    name: 'Summary',
+    role: 'Insight Digest',
+    x: 838,
+    y: 135,
+    color: '#24D6A1',
+    stage: 4,
+    stageLabel: 'Stage 4 • Summary',
+    description:
+      'Translates raw telemetry, anomaly flags, forecast warnings, and cashflow signals into clear, prioritized recommendations for users.',
+    methodology:
+      'Deduplicates upstream agent findings, ranks alerts by financial severity, and composes plain-language action summaries.',
+  },
+  emotional_life: {
+    name: 'Life Coach',
+    role: 'Life Companion',
+    x: 838,
+    y: 300,
+    color: '#9B7CFF',
+    stage: 4,
+    stageLabel: 'Stage 4 • Summary',
+    description:
+      'Guides goal trade-offs, reinforces disciplined saving habits, and provides supportive coaching tailored to milestones and preferred language.',
+    methodology:
+      'Connects weekly cash surplus and goal timelines to craft non-judgmental recommendations and track financial habits.',
+  },
 };
 
-export default function AgentsObservatoryPage() {
-  const { agents, triggerAgentPulse, addTransaction } = useFinNexusStore();
-  const [selectedId, setSelectedId] = useState<string | null>((agents[1] ?? agents[0])?.id ?? null);
-  const selectedAgent = agents.find((a) => a.id === selectedId) ?? null;
+type FlowViewId = 'all' | 'ingestion_risk' | 'family_life' | 'business_wealth';
 
-  const simulatePipelineRun = () => {
-    addTransaction({
-      merchant: 'BlueDart Express Courier',
-      description: 'Agent pipeline test dispatch',
-      category: 'Logistics',
-      type: 'debit',
-      paymentMethod: 'UPI',
-      accountId: 'acc_business_01',
-      amountPaise: 320_000,
-      isSimulated: true,
-    });
-    triggerAgentPulse(
+const FLOW_VIEWS: Record<FlowViewId, { label: string; agentIds: string[] }> = {
+  all: {
+    label: 'Full Flow',
+    agentIds: [
+      'categorization',
+      'resilience',
       'anomaly',
-      'Evaluated BlueDart Express Courier against business velocity baseline',
-      '{"score": 14, "status": "clear"}'
-    );
-    triggerAgentPulse(
+      'family_governance',
+      'business_cashflow',
+      'forecasting',
+      'wealth_intel',
       'insight_narrator',
-      'Updated live business logistics spend summary',
-      '{"insights_published": 6}'
-    );
+      'emotional_life',
+    ],
+  },
+  ingestion_risk: {
+    label: 'Ledger & Risk',
+    agentIds: ['resilience', 'categorization', 'anomaly', 'insight_narrator'],
+  },
+  family_life: {
+    label: 'Family & Coach',
+    agentIds: ['family_governance', 'resilience', 'emotional_life', 'insight_narrator'],
+  },
+  business_wealth: {
+    label: 'Cash & Wealth',
+    agentIds: ['business_cashflow', 'forecasting', 'wealth_intel', 'insight_narrator'],
+  },
+};
+
+const LABEL_MAP: Record<string, string> = {
+  category: 'Assigned Category',
+  confidence: 'Model Confidence',
+  rule: 'Matched Rule',
+  applied_rule: 'Applied Rule',
+  score: 'Risk Score',
+  risk_score: 'Risk Score',
+  kind: 'Detection Type',
+  matched: 'Matched Record',
+  merchant: 'Merchant',
+  p50_30d: '30-Day Median Cash',
+  shortage_probability: 'Shortage Risk',
+  decision: 'Decision',
+  critical_skus: 'Critical Stock Items',
+  overdue_ar_paise: 'Overdue Receivables',
+  insights_published: 'Insights Published',
+  critical_count: 'Critical Alerts',
+  balances_match: 'Ledger Parity',
+  duplicates_prevented: 'Duplicates Blocked',
+  equity_pct: 'Equity Allocation',
+  overlap_alert: 'Fund Overlap',
+  tone: 'Response Tone',
+  language: 'Supported Languages',
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function humanizeToken(raw: string): string {
+  return raw
+    .replace(/^rule:/, '')
+    .replace(/[_:]/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    .trim();
+}
+
+function parseOutputMap(rawOutput: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(rawOutput);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function formatOutcomeDetails(rawOutput: string): { label: string; value: string }[] {
+  const parsed = parseOutputMap(rawOutput);
+  return Object.entries(parsed)
+    .filter(([key, val]) => {
+      if (val === null || val === undefined || val === '') return false;
+      if (typeof val === 'string' && UUID_RE.test(val)) return false;
+      if (key.endsWith('_id') && typeof val === 'string' && val.length > 16) return false;
+      return true;
+    })
+    .map(([key, val]) => {
+      const label = LABEL_MAP[key] ?? humanizeToken(key);
+      let formatted = String(val);
+
+      if (key === 'confidence' && typeof val === 'number') {
+        formatted = val <= 1 ? `${Math.round(val * 100)}%` : `${val}%`;
+      } else if ((key === 'p50_30d' || key === 'overdue_ar_paise' || key === 'amount_paise') && typeof val === 'number') {
+        formatted = formatINR(val, { compact: true });
+      } else if ((key === 'shortage_probability' || key === 'equity_pct') && typeof val === 'number') {
+        formatted = `${val}%`;
+      } else if ((key === 'score' || key === 'risk_score') && typeof val === 'number') {
+        formatted = `${val} / 100`;
+      } else if (typeof val === 'boolean') {
+        formatted = val ? 'Verified' : 'Attention Needed';
+      } else if (typeof val === 'string') {
+        formatted = val.includes(':') || val.includes('_') ? humanizeToken(val) : val;
+      }
+
+      return { label, value: formatted };
+    });
+}
+
+function formatTriggerEvent(rawEvent: string): string {
+  if (!rawEvent || rawEvent === 'No events yet') {
+    return 'Standby — waiting for incoming event telemetry';
+  }
+  const seqMatch = rawEvent.match(/\(seq #(\d+)\)/i);
+  const base = rawEvent.replace(/\s*\([^)]*\)\s*/g, '').trim();
+  const readableBase = humanizeToken(base.replace(/\./g, ' '));
+  return seqMatch ? `${readableBase} (Event #${seqMatch[1]})` : readableBase;
+}
+
+function formatWorkflowStep(rawStep: string): string {
+  if (rawStep.includes(':')) {
+    const parts = rawStep.split(':').map((p) => p.trim()).filter(Boolean);
+    if (parts.length === 3 && parts[0] === 'merchant') {
+      return `Matched merchant "${humanizeToken(parts[1])}" -> ${humanizeToken(parts[2])}`;
+    }
+    if (parts.length === 3 && parts[0] === 'keyword') {
+      return `Matched keyword "${humanizeToken(parts[1])}" -> ${humanizeToken(parts[2])}`;
+    }
+    if (parts.length === 3 && parts[0] === 'history') {
+      return `Confirmed from vendor history -> ${humanizeToken(parts[2])}`;
+    }
+    if (parts.length === 2) {
+      return `${humanizeToken(parts[0])}: ${humanizeToken(parts[1])}`;
+    }
+  }
+  return rawStep;
+}
+
+function buildDetailedNarrative(ag: AgentRun, meta: AgentMeta): string {
+  const out = parseOutputMap(ag.lastOutput);
+  const runsText = ag.successfulExecutions > 0
+    ? `Executed ${ag.successfulExecutions} time${ag.successfulExecutions === 1 ? '' : 's'} with ${ag.confidencePct}% confidence.`
+    : 'Ready in pipeline waiting for upstream events.';
+
+  if (ag.agentId === 'categorization') {
+    const cat = typeof out.category === 'string' ? humanizeToken(out.category) : null;
+    const rule = typeof (out.rule ?? out.applied_rule) === 'string'
+      ? humanizeToken(String(out.rule ?? out.applied_rule))
+      : null;
+    if (cat) {
+      return `${runsText} Most recently classified a transaction under ${cat}${rule ? ` using the ${rule} rule` : ''}, passing structured category tags downstream to Risk Check, Forecast, and Summary.`;
+    }
+  }
+
+  if (ag.agentId === 'anomaly') {
+    const score = out.score ?? out.risk_score;
+    const kind = typeof out.kind === 'string' ? humanizeToken(out.kind) : null;
+    if (score !== undefined) {
+      return `${runsText} Latest screening scored risk at ${score}/100${kind ? ` (${kind})` : ''} and forwarded findings to Summary and Ledger Sync for safeguard coordination.`;
+    }
+  }
+
+  if (ag.agentId === 'forecasting') {
+    const p50 = typeof out.p50_30d === 'number' ? formatINR(out.p50_30d, { compact: true }) : null;
+    const risk = typeof out.shortage_probability === 'number' ? `${out.shortage_probability}%` : null;
+    if (p50 || risk) {
+      return `${runsText} Modeled cash trajectories estimating ${p50 ?? 'steady'} 30-day median liquidity${risk ? ` with a ${risk} shortage risk` : ''}.`;
+    }
+  }
+
+  if (ag.agentId === 'business_cashflow') {
+    const overdue = typeof out.overdue_ar_paise === 'number' ? formatINR(out.overdue_ar_paise, { compact: true }) : null;
+    const skus = out.critical_skus;
+    if (overdue || skus !== undefined) {
+      return `${runsText} Audited receivables (${overdue ?? 'tracked'})${skus !== undefined ? ` and flagged ${skus} critical inventory item(s)` : ''} feeding Cash Forecast.`;
+    }
+  }
+
+  if (ag.agentId === 'resilience') {
+    return `${runsText} Continuously checks ledger balance parity and idempotency keys across accounts before triggering categorization and anomaly checks.`;
+  }
+
+  if (ag.agentId === 'family_governance') {
+    const decision = typeof out.decision === 'string' ? humanizeToken(out.decision) : null;
+    return `${runsText} Enforces family spending limits and category rules${decision ? ` — latest status: ${decision}` : ''}.`;
+  }
+
+  return `${meta.description} ${runsText}`;
+}
+
+export default function AgentsObservatoryPage() {
+  const agents = useFinNexusStore((s) => s.agents);
+  const [selectedView, setSelectedView] = useState<FlowViewId>('all');
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+
+  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>(() => {
+    const init: Record<string, { x: number; y: number }> = {};
+    Object.entries(DEFAULT_AGENTS).forEach(([id, meta]) => {
+      init[id] = { x: meta.x, y: meta.y };
+    });
+    return init;
+  });
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragStateRef = useRef<{
+    agentId: string;
+    startClientX: number;
+    startClientY: number;
+    offsetX: number;
+    offsetY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const svgW = 960;
+  const svgH = 440;
+  const nodeW = 184;
+  const nodeH = 78;
+
+  const hLink = d3.linkHorizontal();
+  const vLink = d3.linkVertical();
+
+  const activeSet = useMemo(() => new Set(FLOW_VIEWS[selectedView].agentIds), [selectedView]);
+
+  const toSvgPoint = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const transformed = pt.matrixTransform(ctm.inverse());
+      return { x: transformed.x, y: transformed.y };
+    }
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * svgW,
+      y: ((clientY - rect.top) / rect.height) * svgH,
+    };
   };
 
   return (
