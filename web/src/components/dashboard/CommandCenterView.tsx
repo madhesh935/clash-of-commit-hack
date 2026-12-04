@@ -7,7 +7,6 @@ import {
   Bot,
   Briefcase,
   Building2,
-  Check,
   Cpu,
   HeartPulse,
   Lock,
@@ -19,7 +18,6 @@ import {
   TrendingUp,
   Users,
   Wallet,
-  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -58,10 +56,8 @@ export function CommandCenterView() {
     agents,
     activeContext,
     activeAccountId,
-    parentUnlocked,
     setAddTxnModalOpen,
     setAddBudgetModalOpen,
-    decideApproval,
     collectReceivable,
     payPayable,
     updateInventoryStock,
@@ -194,19 +190,19 @@ export function CommandCenterView() {
   // ============================================================================
   if (activeContext === 'family') {
     return (
-      <div className="space-y-5">
+      <div className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                Family Finance & Governance Command
+                Family Finance
               </h1>
               <StatusPill variant={pendingApprovals.length > 0 ? 'warning' : 'success'} pulse={pendingApprovals.length > 0}>
                 {pendingApprovals.length} Pending Approvals
               </StatusPill>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-              Sharma Household Vault, teen wallet governance, allowances & approval queue
+              Household vault, allowances & spending approvals
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -219,117 +215,52 @@ export function CommandCenterView() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricKpiCard label="Family Vault Balance" value={<AnimatedINR paise={family.totalBalancePaise} />} accent="#9B7CFF" icon={<Users className="h-4 w-4" />} />
           <MetricKpiCard label="Monthly Allowances" value={<AnimatedINR paise={family.combinedAllowancePaise} />} subtitle="3 Teen Wallets" accent="#38D9FF" icon={<Wallet className="h-4 w-4" />} />
           <MetricKpiCard label="Monthly Household Spend" value={<AnimatedINR paise={family.totalExpensesPaise} />} subtitle={`Budget ${formatINR(family.monthlyBudgetPaise)}`} accent="#FFB547" />
           <MetricKpiCard label="Pending Teen Requests" value={pendingApprovals.length} subtitle="Awaiting guardian review" accent={pendingApprovals.length > 0 ? '#FF5B70' : '#24D6A1'} icon={<ShieldCheck className="h-4 w-4" />} />
         </div>
 
-        {/* 2-Column Family Governance Layout */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <PanelCard
-            className="xl:col-span-6"
-            title="Teen Purchase Approval Queue"
-            subtitle={
-              parentUnlocked
-                ? 'Guardian unlocked — approve or decline requests directly'
-                : 'Guardian secret key required to approve or reject requests'
-            }
-            action={
-              <Link href="/family/parent" className="text-xs text-[#38D9FF] hover:underline">
-                {parentUnlocked ? 'Open Parent Portal →' : 'Unlock Parent Portal →'}
-              </Link>
-            }
-            glass
-          >
-            <div className="space-y-3">
-              {approvals.slice(0, 3).map((req) => (
-                <div key={req.id} className="rounded-xl surface-elevated p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+        {/* Full-Width Justified Member Wallets */}
+        <PanelCard
+          title="Household Member Wallets"
+          subtitle="Live pocket money balances, spend progress & literacy streaks"
+          glass
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {family.members.map((m) => (
+              <div key={m.id} className="rounded-xl surface-elevated p-3.5 space-y-2 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-full bg-gradient-to-br from-[#5378FF] to-[#9B7CFF] text-white text-[11px] font-bold flex items-center justify-center">
+                      {m.avatarInitials}
+                    </div>
                     <div>
-                      <span className="text-xs font-semibold">{req.teenName}</span>
-                      <span className="mx-1.5 text-[var(--text-muted)]">•</span>
-                      <span className="text-xs text-[#38D9FF] font-mono font-bold">
-                        {formatINR(req.requestedAmountPaise)}
-                      </span>
+                      <div className="text-xs font-semibold">{m.name}</div>
+                      <div className="text-[10px] text-[var(--text-muted)] capitalize">{m.role}</div>
                     </div>
-                    <StatusPill variant={req.status === 'approved' ? 'success' : req.status === 'rejected' ? 'danger' : 'warning'}>
-                      {req.status}
-                    </StatusPill>
                   </div>
-                  <div className="text-xs text-[var(--text-secondary)]">
-                    <strong>{req.merchant}</strong> ({req.category}) — “{req.reason}”
-                  </div>
-                  {req.status === 'pending' &&
-                    (parentUnlocked ? (
-                      <div className="flex gap-2 pt-1">
-                        <button
-                          onClick={() => decideApproval(req.id, 'approved')}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#24D6A1] text-[#080B12] text-xs font-semibold"
-                        >
-                          <Check className="h-3.5 w-3.5" /> Approve
-                        </button>
-                        <button
-                          onClick={() => decideApproval(req.id, 'rejected', 'Declined from dashboard')}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#FF5B70]/20 text-[#FF5B70] text-xs font-semibold"
-                        >
-                          <X className="h-3.5 w-3.5" /> Reject
-                        </button>
-                      </div>
-                    ) : (
-                      <Link
-                        href="/family/parent"
-                        className="inline-flex items-center gap-1.5 text-[11px] text-[#9B7CFF] font-medium hover:underline pt-1"
-                      >
-                        <Lock className="h-3 w-3" /> Unlock with Parent Secret Key to decide →
-                      </Link>
-                    ))}
+                  <StatusPill variant={m.isFrozen ? 'danger' : 'success'}>
+                    {m.isFrozen ? 'Frozen' : 'Active'}
+                  </StatusPill>
                 </div>
-              ))}
-            </div>
-          </PanelCard>
-
-          <PanelCard
-            className="xl:col-span-6"
-            title="Household Member Wallets"
-            subtitle="Live pocket money balances, spend progress & literacy streaks"
-            glass
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {family.members.map((m) => (
-                <div key={m.id} className="rounded-xl surface-elevated p-3.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-full bg-gradient-to-br from-[#5378FF] to-[#9B7CFF] text-white text-[11px] font-bold flex items-center justify-center">
-                        {m.avatarInitials}
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold">{m.name}</div>
-                        <div className="text-[10px] text-[var(--text-muted)] capitalize">{m.role}</div>
-                      </div>
-                    </div>
-                    <StatusPill variant={m.isFrozen ? 'danger' : 'success'}>
-                      {m.isFrozen ? 'Frozen' : 'Active'}
-                    </StatusPill>
-                  </div>
-                  <div className="flex justify-between text-xs pt-1">
-                    <span className="text-[var(--text-secondary)]">Available</span>
-                    <span className="font-mono font-semibold text-[#38D9FF]">{formatINR(m.availableBalancePaise)}</span>
-                  </div>
-                  <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
-                    <span>Spent: {formatINR(m.spentAmountPaise)}</span>
-                    {m.streakDays && <span>{m.streakDays}d streak</span>}
-                  </div>
+                <div className="flex justify-between text-xs pt-1">
+                  <span className="text-[var(--text-secondary)]">Available</span>
+                  <span className="font-mono font-semibold text-[#38D9FF]">{formatINR(m.availableBalancePaise)}</span>
                 </div>
-              ))}
-            </div>
-          </PanelCard>
-        </div>
+                <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
+                  <span>Spent: {formatINR(m.spentAmountPaise)}</span>
+                  {m.streakDays && <span>{m.streakDays}d streak</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </PanelCard>
 
         {/* Bottom Family Split: Allocation Donut + Active Allowances */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <PanelCard className="xl:col-span-6" title="Family Vault & Teen Wallets Split" subtitle="Balance allocation across household accounts">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+          <PanelCard className="xl:col-span-6 flex flex-col h-full" title="Family Vault & Teen Wallets Split" subtitle="Balance allocation across household accounts">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
               <div className="sm:col-span-5 h-48">
                 <ResponsiveContainer width="100%" height="100%">
@@ -357,7 +288,7 @@ export function CommandCenterView() {
             </div>
           </PanelCard>
 
-          <PanelCard className="xl:col-span-6" title="Scheduled Allowances" subtitle="Quick allowance payout & limit summary">
+          <PanelCard className="xl:col-span-6 flex flex-col h-full" title="Scheduled Allowances" subtitle="Quick allowance payout & limit summary">
             <div className="space-y-2.5">
               {allowances.map((a) => (
                 <div key={a.id} className="rounded-xl surface-elevated p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -390,7 +321,7 @@ export function CommandCenterView() {
   // ============================================================================
   if (activeContext === 'business') {
     return (
-      <div className="space-y-5">
+      <div className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
