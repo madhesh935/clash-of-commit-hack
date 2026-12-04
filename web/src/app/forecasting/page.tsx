@@ -162,18 +162,24 @@ export default function ForecastingPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Cash-Flow Forecasting</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Deterministic 500-path cash-flow fan charts (P10 / P50 / P90), shortage probability & scenario comparisons
+            Projected future balances, shortage risk & what-if scenarios
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
             className="rounded-lg surface-elevated px-3 py-1.5 text-xs font-medium"
           >
-            <option value="acc_business_01">Business Account (₹8.40L)</option>
-            <option value="acc_personal_01">Personal Account (₹4.85L)</option>
-            <option value="acc_parent_01">Family Vault (₹1.25L)</option>
+            <option value="acc_business_01">
+              Business Account ({formatINR(accountBalance('acc_business_01', 84_000_000), { compact: true })})
+            </option>
+            <option value="acc_personal_01">
+              Personal Account ({formatINR(accountBalance('acc_personal_01', 48_500_000), { compact: true })})
+            </option>
+            <option value="acc_parent_01">
+              Family Vault ({formatINR(accountBalance('acc_parent_01', 12_500_000), { compact: true })})
+            </option>
           </select>
           <StatusPill variant={forecast.shortageProbabilityPct > 25 ? 'danger' : 'success'}>
             Shortage Risk: {forecast.shortageProbabilityPct}%
@@ -181,36 +187,175 @@ export default function ForecastingPage() {
         </div>
       </div>
 
-      {/* 5 Forecast KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <MetricKpiCard label="Expected Monthly Income" value={formatINR(forecast.expectedIncomePaise)} accent="#24D6A1" icon={<Cpu className="h-4 w-4" />} />
-        <MetricKpiCard label="Predicted Expenditure" value={formatINR(forecast.predictedMonthlyExpenditurePaise)} accent="#FFB547" />
-        <MetricKpiCard label="Projected Monthly Net" value={formatINR(forecast.projectedSavingsPaise, { showSign: true })} accent="#38D9FF" />
-        <MetricKpiCard label={`P50 Balance (${horizonDays}d)`} value={formatINR(forecast.futureAccountBalancePaise)} accent="#9B7CFF" />
+      {/* 3 Focused KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <MetricKpiCard
-          label="Shortage Probability"
-          value={`${forecast.shortageProbabilityPct}%`}
-          subtitle={forecast.shortageDate ? `Watch date: ${forecast.shortageDate}` : 'No shortage projected'}
-          accent={forecast.shortageProbabilityPct > 25 ? '#FF5B70' : '#24D6A1'}
+          label="Projected Monthly Inflow"
+          value={formatINR(forecast.expectedIncomePaise)}
+          accent="#24D6A1"
+          icon={<Cpu className="h-4 w-4" />}
+        />
+        <MetricKpiCard
+          label="Projected Monthly Outflow"
+          value={formatINR(forecast.predictedMonthlyExpenditurePaise)}
+          subtitle={`Net: ${formatINR(forecast.projectedSavingsPaise, { compact: true, showSign: true })}/mo`}
+          accent="#FFB547"
+        />
+        <MetricKpiCard
+          label={`Projected Balance (${horizonDays}d)`}
+          value={formatINR(forecast.futureAccountBalancePaise)}
+          subtitle={
+            deltaVsBasePaise === 0
+              ? 'At baseline run-rate'
+              : `vs Baseline: ${formatINR(deltaVsBasePaise, { compact: true, showSign: true })}`
+          }
+          accent="#38D9FF"
         />
       </div>
 
-      {/* Sliders + Monte Carlo Fan Chart */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      {/* Simplified 2-Pane Split */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+        {/* Left: Clean Unboxed Controls */}
         <PanelCard
-          className="xl:col-span-4"
+          className="xl:col-span-4 flex flex-col h-full"
           title="Scenario Controls"
-          subtitle="Adjust assumptions — recalculates deterministically"
           action={
             <button onClick={handleReset} className="inline-flex items-center gap-1 text-xs text-[#38D9FF] hover:underline">
               <RotateCcw className="h-3 w-3" /> Reset
             </button>
           }
         >
-          <div className="space-y-3 text-xs">
-            <div>
-              <div className="flex justify-between mb-1"><span>Horizon</span><strong className="font-mono">{horizonDays} days</strong></div>
-              <input type="range" min={30} max={180} step={15} value={horizonDays} onChange={(e) => setHorizonDays(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
+          <div className="flex-1 flex flex-col justify-between text-xs">
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {/* Quick Mode Pills */}
+              <div className="pb-3 flex items-center justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Preset</span>
+                <div className="flex gap-1.5">
+                  {[
+                    { label: 'Base', rev: 0, exp: 0, hit: 0 },
+                    { label: 'Growth', rev: 16, exp: 4, hit: 0 },
+                    { label: 'Stress', rev: -10, exp: 16, hit: 50000 },
+                  ].map((p) => {
+                    const active =
+                      revenueChangePct === p.rev &&
+                      expenseIncreasePct === p.exp &&
+                      unexpectedExpenseRupees === p.hit;
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => {
+                          setRevenueChangePct(p.rev);
+                          setExpenseIncreasePct(p.exp);
+                          setUnexpectedExpenseRupees(p.hit);
+                          setScenarioName(`${p.label} Plan`);
+                        }}
+                        className={`px-2.5 py-1 rounded-md font-medium ${
+                          active ? 'bg-[#38D9FF] text-[#080B12] font-semibold' : 'surface-elevated text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Horizon */}
+              <div className="py-3.5 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">Horizon</span>
+                  <strong className="font-mono text-[#38D9FF]">{horizonDays} days</strong>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[30, 60, 90, 180].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setHorizonDays(d)}
+                      className={`py-1.5 rounded-lg font-mono text-[11px] font-medium ${
+                        horizonDays === d ? 'bg-[#5378FF] text-white' : 'surface-elevated text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Revenue Change */}
+              <div className="py-3.5 flex items-center justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Inflow Change</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRevenueChangePct((v) => Math.max(-40, v - 5))}
+                    className="h-7 w-7 rounded-lg surface-elevated flex items-center justify-center"
+                    aria-label="Decrease inflow change"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <strong className={`w-12 text-center font-mono ${revenueChangePct >= 0 ? 'text-[#24D6A1]' : 'text-[#FF5B70]'}`}>
+                    {revenueChangePct > 0 ? `+${revenueChangePct}%` : `${revenueChangePct}%`}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setRevenueChangePct((v) => Math.min(50, v + 5))}
+                    className="h-7 w-7 rounded-lg surface-elevated flex items-center justify-center"
+                    aria-label="Increase inflow change"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Expense Change */}
+              <div className="py-3.5 flex items-center justify-between gap-2">
+                <span className="text-[var(--text-secondary)]">Outflow Change</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExpenseIncreasePct((v) => Math.max(-20, v - 5))}
+                    className="h-7 w-7 rounded-lg surface-elevated flex items-center justify-center"
+                    aria-label="Decrease outflow change"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <strong className={`w-12 text-center font-mono ${expenseIncreasePct > 0 ? 'text-[#FF5B70]' : 'text-[#24D6A1]'}`}>
+                    {expenseIncreasePct > 0 ? `+${expenseIncreasePct}%` : `${expenseIncreasePct}%`}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setExpenseIncreasePct((v) => Math.min(50, v + 5))}
+                    className="h-7 w-7 rounded-lg surface-elevated flex items-center justify-center"
+                    aria-label="Increase outflow change"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+
+              {/* One-Time Shock */}
+              <div className="py-3.5 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">One-Time Expense</span>
+                  <strong className="font-mono text-[#FF5B70]">₹{unexpectedExpenseRupees.toLocaleString('en-IN')}</strong>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[0, 50000, 150000, 300000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setUnexpectedExpenseRupees(amt)}
+                      className={`py-1.5 rounded-lg font-mono text-[11px] ${
+                        unexpectedExpenseRupees === amt ? 'bg-[#FF5B70] text-white font-semibold' : 'surface-elevated text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {amt === 0 ? 'None' : `₹${amt >= 100000 ? `${amt / 100000}L` : `${amt / 1000}k`}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
             <div>
               <div className="flex justify-between mb-1"><span>Revenue Change</span><strong className="font-mono">{revenueChangePct}%</strong></div>
