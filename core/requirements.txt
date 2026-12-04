@@ -1,6 +1,8 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic>=2.7
+# the AI companion's language model (it answers from rules without it)
+google-genai>=2.3
 
 # tests
 pytest>=8
