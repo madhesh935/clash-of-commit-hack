@@ -123,13 +123,86 @@ function PersonalContent() {
     0
   );
 
+  const parsedVoice = useMemo(
+    () => (voiceText.trim() ? parseVoiceTransaction(voiceText) : null),
+    [voiceText]
+  );
+
+  const voiceTrackedTxns = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.notes === 'Tracked via Voice Input')
+        .slice(0, 4),
+    [transactions]
+  );
+
+  const handleToggleVoiceTrack = () => {
+    if (voiceActive && voiceRef.current) {
+      voiceRef.current.stop();
+      setVoiceActive(false);
+      return;
+    }
+    const SpeechRec = getSpeechRecognitionCtor();
+    if (!SpeechRec) {
+      pushToast({
+        title: 'Speech API unavailable',
+        description: 'Voice capture is unsupported in this browser. Type your expense text below.',
+        variant: 'warning',
+      });
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      setVoiceText(transcript.trim());
+    };
+    rec.onerror = () => setVoiceActive(false);
+    rec.onend = () => {
+      setVoiceActive(false);
+      voiceRef.current = null;
+    };
+    voiceRef.current = rec;
+    setVoiceActive(true);
+    rec.start();
+  };
+
+  const handleSaveVoiceTransaction = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!parsedVoice || !parsedVoice.amountRupees) {
+      pushToast({
+        title: 'Include an amount',
+        description: 'Mention an amount like "Spent 450 on Swiggy via UPI".',
+        variant: 'warning',
+      });
+      return;
+    }
+    addTransaction({
+      amountPaise: Math.round(parsedVoice.amountRupees * 100),
+      merchant: parsedVoice.merchant,
+      description: parsedVoice.description,
+      category: parsedVoice.category,
+      type: parsedVoice.type,
+      paymentMethod: parsedVoice.paymentMethod,
+      accountId: 'acc_personal_01',
+      notes: 'Tracked via Voice Input',
+      isSimulated: true,
+    });
+    setVoiceText('');
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Personal Finance Management</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Personal Finance</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Expense analytics, category budgets & recurring subscription control
+            Spending breakdown, category budgets & recurring bills
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -157,6 +230,78 @@ function PersonalContent() {
         <MetricKpiCard label="Budget Utilization" value={`${budgetUtilPct.toFixed(1)}%`} subtitle={`${formatINR(budgetTotalSpent)} / ${formatINR(budgetTotalLimit)}`} accent="#5378FF" />
       </div>
 
+      {/* Voice Input Tracking */}
+      <PanelCard
+        title="Voice Input Tracking"
+        subtitle="Speak naturally to log expenses or income straight to your personal ledger"
+        action={
+          <StatusPill variant={voiceActive ? 'info' : 'neutral'} pulse={voiceActive}>
+            {voiceActive ? 'Listening...' : `${voiceTrackedTxns.length} voice entries`}
+          </StatusPill>
+        }
+        glass
+      >
+        <form onSubmit={handleSaveVoiceTransaction} className="space-y-3 text-xs">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleToggleVoiceTrack}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold ${
+                voiceActive
+                  ? 'bg-[#FF5B70] text-white'
+                  : 'bg-[#38D9FF]/15 text-[#38D9FF] border border-[#38D9FF]/35 hover:bg-[#38D9FF]/25'
+              }`}
+            >
+              {voiceActive ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              {voiceActive ? 'Stop Mic' : 'Start Voice'}
+            </button>
+            <input
+              value={voiceText}
+              onChange={(e) => setVoiceText(e.target.value)}
+              placeholder='Speak or type e.g. "Paid 450 on Swiggy lunch via UPI"'
+              className="flex-1 min-w-[220px] rounded-xl surface-elevated px-3.5 py-2 text-xs text-[var(--text-primary)] border border-[var(--border-subtle)] focus:outline-none focus:border-[#38D9FF]"
+            />
+            <button
+              type="submit"
+              disabled={!parsedVoice?.amountRupees}
+              className="px-4 py-2 rounded-xl bg-[#24D6A1] text-[#080B12] font-semibold disabled:opacity-40"
+            >
+              Log Entry
+            </button>
+          </div>
+
+          {parsedVoice && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl surface-elevated px-3 py-2 border border-[#38D9FF]/25">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#24D6A1] shrink-0" />
+              <span className="text-[var(--text-muted)]">Parsed:</span>
+              <span className="font-mono font-semibold text-[#38D9FF]">
+                {parsedVoice.amountRupees ? formatINR(parsedVoice.amountRupees * 100) : 'Amount missing'}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-[var(--bg-primary)]/70">{parsedVoice.merchant}</span>
+              <span className="px-2 py-0.5 rounded bg-[var(--bg-primary)]/70 text-[#9B7CFF]">{parsedVoice.category}</span>
+              <span className="px-2 py-0.5 rounded bg-[var(--bg-primary)]/70">{parsedVoice.paymentMethod}</span>
+              <span className="px-2 py-0.5 rounded bg-[var(--bg-primary)]/70 capitalize">{parsedVoice.type}</span>
+            </div>
+          )}
+
+          {voiceTrackedTxns.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+              {voiceTrackedTxns.map((vt) => (
+                <div key={vt.id} className="rounded-lg surface-elevated px-3 py-2 flex items-center justify-between gap-2 border border-[var(--border-subtle)]">
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{vt.merchant}</div>
+                    <div className="text-[10px] text-[var(--text-muted)] truncate">{vt.category} • {vt.paymentMethod}</div>
+                  </div>
+                  <span className={`font-mono font-semibold shrink-0 ${vt.type === 'credit' ? 'text-[#24D6A1]' : 'text-[#FFB547]'}`}>
+                    {vt.type === 'credit' ? '+' : '-'}{formatINR(vt.amountPaise)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </form>
+      </PanelCard>
+
       {/* Sub-navigation Tabs */}
       <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-2">
         {[
@@ -180,9 +325,9 @@ function PersonalContent() {
 
       {/* Expense Analytics & D3 Spending Heatmap */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
           <PanelCard
-            className="xl:col-span-6"
+            className="xl:col-span-6 flex flex-col h-full"
             title="Expense Analytics"
             subtitle="Daily, weekly, and category expenditure breakdown"
             action={
@@ -218,7 +363,7 @@ function PersonalContent() {
           </PanelCard>
 
           <PanelCard
-            className="xl:col-span-6"
+            className="xl:col-span-6 flex flex-col h-full"
             title="Spending Heatmap & Top Merchants"
             subtitle="D3 behavioral spending heatmap + recurring merchant ranking"
           >
