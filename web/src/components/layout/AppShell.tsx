@@ -161,6 +161,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             commandItem,
             { label: 'Personal Finance', href: '/personal', icon: Wallet },
             { label: 'Wealth & Investments', href: '/wealth', icon: TrendingUp },
+            { label: 'Retirement & Life', href: '/life-planning', icon: Compass },
           ],
         },
         {
@@ -250,6 +251,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           { label: 'Child & Teen Hub', href: '/family/child', icon: Sparkles },
           { label: 'Business Operations', href: '/business', icon: Briefcase },
           { label: 'Wealth & Investments', href: '/wealth', icon: TrendingUp },
+          { label: 'Retirement & Life', href: '/life-planning', icon: Compass },
         ],
       },
       {
@@ -548,7 +550,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                           onMouseDown={() => {
                             const target =
                               t.accountType === 'business'
-                                ? '/business?tab=expenses'
+                                ? '/business'
                                 : t.accountType === 'family_parent' || t.accountType === 'family_teen'
                                 ? '/family/child'
                                 : '/personal';
@@ -738,7 +740,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 min-w-0 p-3 sm:p-5 lg:p-6 pb-20 lg:pb-8 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-2.5 sm:p-4 pb-16 lg:pb-4 w-full">
           {children}
         </main>
       </div>
