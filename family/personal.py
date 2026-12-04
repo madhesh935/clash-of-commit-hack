@@ -145,9 +145,13 @@ def get_investments(user: User = Depends(require_owner)):
     return investments()
 
 
+def loans() -> list[dict]:
+    return _rows("SELECT * FROM pf_loans ORDER BY outstanding_principal_paise DESC")
+
+
 @router.get("/loans")
 def get_loans(user: User = Depends(require_owner)):
-    return _rows("SELECT * FROM pf_loans ORDER BY outstanding_principal_paise DESC")
+    return loans()
 
 
 # --- subscriptions -----------------------------------------------------------------
@@ -157,9 +161,13 @@ class SubscriptionChange(BaseModel):
     status: Literal["active", "reminder_set", "cancellation_pending", "cancelled"]
 
 
+def subscriptions() -> list[dict]:
+    return _rows("SELECT * FROM pf_subscriptions ORDER BY next_renewal_date")
+
+
 @router.get("/subscriptions")
 def get_subscriptions(user: User = Depends(require_owner)):
-    return _rows("SELECT * FROM pf_subscriptions ORDER BY next_renewal_date")
+    return subscriptions()
 
 
 @router.put("/subscriptions/{subscription_id}")
