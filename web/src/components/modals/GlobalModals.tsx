@@ -129,16 +129,23 @@ export function GlobalModals() {
     }
 
     const lower = q.toLowerCase();
-    let a = `Based on your current account ledger: Total personal + family + business cash is ${formatINR(
-      accounts.reduce((acc, item) => acc + item.balancePaise, 0)
-    )}. No critical blockers on personal accounts; review the near-duplicate Flipkart charge in Anomalies.`;
-    if (lower.includes('save') || lower.includes('sip')) {
-      a = 'You are saving ₹42,000/month personally alongside ₹30,000/month in equity SIPs. Increasing SIP by ₹2,000 adds ~₹3.4L over 8 years at an illustrative 12% p.a.';
+    const totalBalancePaise = accounts.reduce((acc, item) => acc + item.balancePaise, 0);
+    const totalSipPaise = investments.reduce((acc, inv) => acc + (inv.monthlySipPaise ?? 0), 0);
+    const pendingReqs = approvals.filter((req) => req.status === 'pending');
+    const flaggedAnomalies = anomalies.filter((an) => an.status === 'pending' || an.status === 'escalated');
+    const overBudgets = budgets.filter((b) => b.spentPaise > b.limitPaise);
+
+    let a = `Live balance across ${accounts.length} accounts is ${formatINR(totalBalancePaise)}. ${flaggedAnomalies.length} anomaly alert(s) and ${overBudgets.length} over-limit budget(s) currently active.`;
+    if (lower.includes('save') || lower.includes('sip') || lower.includes('invest')) {
+      const portfolioTotal = investments.reduce((acc, inv) => acc + inv.currentValuePaise, 0);
+      a = `Active portfolio totals ${formatINR(portfolioTotal)} across ${investments.length} holdings with ${formatINR(totalSipPaise)}/mo in monthly SIPs.`;
     } else if (lower.includes('teen') || lower.includes('family')) {
-      a = 'Aarav (₹1,450 Crossword) and Diya (₹1,850 Decathlon) have pending approval requests. Both remain comfortably within their monthly allowances.';
+      a =
+        pendingReqs.length > 0
+          ? `${pendingReqs.length} pending teen purchase request(s) (${pendingReqs.map((r) => `${r.teenName}: ${formatINR(r.requestedAmountPaise)}`).join(', ')}).`
+          : 'No pending teen purchase requests right now.';
     }
     setQuickReplies((prev) => [...prev, { q, a }]);
-    setQuickPrompt('');
   };
 
   return (
@@ -186,10 +193,79 @@ export function GlobalModals() {
                     isSimulated: true,
                   });
                   txnForm.reset();
+                  setVoiceHeard('');
                   setAddTxnModalOpen(false);
                 })}
                 className="space-y-3"
               >
+                <div className="rounded-xl surface-elevated p-2.5 border border-[#38D9FF]/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium text-[var(--text-primary)]">
+                      {voiceListening ? 'Listening... speak merchant & amount' : 'Voice Auto-Fill'}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] truncate">
+                      {voiceHeard || 'Try: "Paid 450 on Swiggy lunch via UPI"'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (voiceListening && modalSpeechRef.current) {
+                        modalSpeechRef.current.stop();
+                        setVoiceListening(false);
+                        return;
+                      }
+                      const SpeechRec = getSpeechRecognitionCtor();
+                      if (!SpeechRec) {
+                        pushToast({
+                          title: 'Voice unavailable',
+                          description: 'Web Speech API is unsupported in this browser. Type your entry below.',
+                          variant: 'warning',
+                        });
+                        return;
+                      }
+                      const rec = new SpeechRec();
+                      rec.lang = 'en-IN';
+                      rec.interimResults = true;
+                      rec.continuous = false;
+                      rec.onresult = (event) => {
+                        let spoken = '';
+                        for (let i = 0; i < event.results.length; i++) {
+                          spoken += event.results[i][0].transcript;
+                        }
+                        const cleaned = spoken.trim();
+                        setVoiceHeard(cleaned);
+                        if (cleaned) {
+                          const parsed = parseVoiceTransaction(cleaned);
+                          if (parsed.amountRupees) txnForm.setValue('amountRupees', parsed.amountRupees);
+                          txnForm.setValue('merchant', parsed.merchant);
+                          txnForm.setValue('description', parsed.description);
+                          txnForm.setValue('category', parsed.category);
+                          txnForm.setValue('type', parsed.type);
+                          txnForm.setValue('paymentMethod', parsed.paymentMethod);
+                          txnForm.setValue('notes', 'Tracked via Voice Input');
+                        }
+                      };
+                      rec.onerror = () => setVoiceListening(false);
+                      rec.onend = () => {
+                        setVoiceListening(false);
+                        modalSpeechRef.current = null;
+                      };
+                      modalSpeechRef.current = rec;
+                      setVoiceListening(true);
+                      rec.start();
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold ${
+                      voiceListening
+                        ? 'bg-[#FF5B70] text-white animate-pulse'
+                        : 'bg-[#38D9FF]/15 text-[#38D9FF] border border-[#38D9FF]/35 hover:bg-[#38D9FF]/25'
+                    }`}
+                  >
+                    {voiceListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                    {voiceListening ? 'Stop' : 'Speak'}
+                  </button>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs text-[var(--text-secondary)] mb-1">
@@ -454,69 +530,53 @@ export function GlobalModals() {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setAiDrawerOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-[var(--surface-2)] text-[var(--text-secondary)]"
-                aria-label="Minimize AI Co-Pilot"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {quickReplies.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickReplies([])}
+                    className="px-2 py-1 rounded-md text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  onClick={() => setAiDrawerOpen(false)}
+                  className="p-1.5 rounded-lg hover:bg-[var(--surface-2)] text-[var(--text-secondary)]"
+                  aria-label="Minimize AI Co-Pilot"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto py-3 space-y-4 pr-1">
-              <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                  Live AI Insights ({scopedInsights.length})
+            <div className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
+              {quickReplies.length === 0 ? (
+                <div className="py-8 px-3 text-center space-y-2">
+                  <div className="text-xs font-medium text-[var(--text-primary)]">
+                    Ask your live financial co-pilot
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    Answers reflect your current {accounts.length} account(s), budgets, SIPs, and approvals — nothing pre-populated.
+                  </p>
                 </div>
-                <div className="space-y-2">
-                  {scopedInsights.map((ins) => (
-                    <div key={ins.id} className="rounded-xl surface-elevated p-3 text-xs space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[var(--text-primary)]">{ins.title}</span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-semibold shrink-0 ${
-                            ins.severity === 'critical'
-                              ? 'bg-[#FF5B70]/20 text-[#FF5B70]'
-                              : ins.severity === 'warning'
-                              ? 'bg-[#FFB547]/20 text-[#FFB547]'
-                              : 'bg-[#38D9FF]/20 text-[#38D9FF]'
-                          }`}
-                        >
-                          {ins.severity === 'info' ? 'Info' : ins.severity}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{ins.message}</p>
-                      {ins.actionRoute && (
-                        <Link
-                          href={ins.actionRoute}
-                          onClick={() => setAiDrawerOpen(false)}
-                          className="inline-block text-[11px] text-[#38D9FF] hover:underline font-medium"
-                        >
-                          {ins.actionLabel || 'Inspect'} →
-                        </Link>
-                      )}
+              ) : (
+                quickReplies.map((item, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <div className="ml-6 rounded-xl bg-[#5378FF]/20 border border-[#5378FF]/30 px-3 py-2 text-xs">
+                      {item.q}
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                  Quick Ask
-                </div>
-                <div className="space-y-2">
-                  {quickReplies.map((item, i) => (
-                    <div key={i} className="space-y-1.5">
-                      <div className="ml-6 rounded-xl bg-[#5378FF]/20 border border-[#5378FF]/30 px-3 py-2 text-xs">
-                        {item.q}
-                      </div>
-                      <div className="mr-4 rounded-xl surface-elevated px-3 py-2 text-xs text-[var(--text-secondary)] leading-relaxed">
-                        {item.a}
-                      </div>
+                    <div className="mr-4 rounded-xl surface-elevated px-3 py-2 text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {item.a}
                     </div>
-                  ))}
+                  </div>
+                ))
+              )}
+              {copilotLoading && (
+                <div className="mr-4 rounded-xl surface-elevated px-3 py-2 text-xs text-[#38D9FF]">
+                  Checking live ledger...
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2 shrink-0">
@@ -555,11 +615,6 @@ export function GlobalModals() {
         title="AI Insights & Co-Pilot"
       >
         <Sparkles className="h-5 w-5" />
-        {scopedInsights.length > 0 && (
-          <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-[#080B12] border border-[#38D9FF]/60 text-[#38D9FF] text-[10px] font-bold flex items-center justify-center">
-            {scopedInsights.length}
-          </span>
-        )}
       </button>
 
       {/* Toast Stack */}
