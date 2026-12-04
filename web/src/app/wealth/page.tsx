@@ -108,54 +108,72 @@ function WealthContent() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Wealth & Investments</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Portfolio distribution across 8 Indian asset buckets, SIP overlap detection, simulator & debt optimizer
+            Portfolio holdings, SIP planner & loan balance
           </p>
         </div>
-        <StatusPill variant="info">Illustrative Wealth Analytics</StatusPill>
+
+        <div className="flex items-center gap-1 p-1 rounded-xl surface-elevated border border-[var(--border-subtle)] text-xs">
+          {[
+            { id: 'overview', label: 'Overview' },
+            { id: 'sip', label: 'SIP Planner' },
+            { id: 'loans', label: 'Loans' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                activeTab === t.id ? 'bg-[#5378FF] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Portfolio KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <MetricKpiCard label="Total Investment Value" value={<AnimatedINR paise={totals.totalValue} />} deltaPct={14.2} accent="#38D9FF" icon={<TrendingUp className="h-4 w-4" />} />
-        <MetricKpiCard label="Total Invested Amount" value={<AnimatedINR paise={totals.totalInvested} />} subtitle="9 active holdings" accent="#5378FF" />
-        <MetricKpiCard label="Unrealized Gain / Loss" value={<AnimatedINR paise={totals.gain} showSign />} deltaPct={totals.gainPct} accent="#24D6A1" />
-        <MetricKpiCard label="Monthly SIP Commitment" value={<AnimatedINR paise={totals.monthlySip} />} subtitle={`${totals.activeSips.length} active SIPs`} accent="#9B7CFF" />
+      {/* 4 Essential Portfolio KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <MetricKpiCard
+          label="Portfolio Value"
+          value={<AnimatedINR paise={totals.totalValue} />}
+          subtitle={`${investments.length} holdings`}
+          accent="#38D9FF"
+          icon={<TrendingUp className="h-4 w-4" />}
+        />
+        <MetricKpiCard
+          label="Total Invested"
+          value={<AnimatedINR paise={totals.totalInvested} />}
+          subtitle="Cost basis"
+          accent="#5378FF"
+        />
+        <MetricKpiCard
+          label="Unrealized Gain"
+          value={<AnimatedINR paise={totals.gain} showSign />}
+          deltaPct={totals.gainPct}
+          accent="#24D6A1"
+        />
+        <MetricKpiCard
+          label="Monthly SIPs"
+          value={<AnimatedINR paise={totals.monthlySip} />}
+          subtitle={`${totals.activeSips.length} active SIPs`}
+          accent="#9B7CFF"
+        />
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-2">
-        {[
-          { id: 'overview', label: 'Portfolio Overview' },
-          { id: 'sip', label: 'SIP Analyzer & Overlap' },
-          { id: 'allocation', label: 'Asset Allocation' },
-          { id: 'debt', label: 'Debt, Refinance & Eligibility' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
-              activeTab === t.id ? 'bg-[#5378FF] text-white' : 'surface-elevated text-[var(--text-secondary)]'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Portfolio Distribution */}
-      {(activeTab === 'overview' || activeTab === 'allocation') && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <PanelCard className="xl:col-span-6" title="Portfolio Distribution (8 Categories)" subtitle="Mutual Funds, SIPs, EPF, FD, Equities, Gold, Debt & Cash">
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-              <div className="sm:col-span-5 h-56">
+      {/* Overview & Portfolio Distribution */}
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+          <PanelCard className="xl:col-span-7 flex flex-col h-full" title="Portfolio Holdings" subtitle="Value & return across categories">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center flex-1">
+              <div className="sm:col-span-5 h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={investments.map((i) => ({ name: i.category, value: Math.round(i.currentValuePaise / 100) }))}
                       dataKey="value"
                       nameKey="name"
-                      innerRadius={48}
-                      outerRadius={78}
+                      innerRadius={46}
+                      outerRadius={76}
                       paddingAngle={2}
                     >
                       {investments.map((_, idx) => (
@@ -166,7 +184,7 @@ function WealthContent() {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="sm:col-span-7 space-y-1.5 max-h-60 overflow-y-auto pr-1">
+              <div className="sm:col-span-7 space-y-1.5 max-h-56 overflow-y-auto pr-1">
                 {investments.map((inv, idx) => (
                   <div key={inv.id} className="rounded-lg surface-elevated px-3 py-2 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 min-w-0">
@@ -183,93 +201,127 @@ function WealthContent() {
             </div>
           </PanelCard>
 
-          <PanelCard className="xl:col-span-6" title="Asset Allocation & Concentration Analysis" subtitle="Equity vs Debt vs Gold vs Cash balance">
-            <div className="space-y-3">
-              {assetAllocation.map((cls) => (
-                <div key={cls.name} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-medium">{cls.name}</span>
-                    <span className="font-mono">
-                      {formatINR(cls.paise)} ({cls.pct.toFixed(1)}%)
-                    </span>
+          <PanelCard className="xl:col-span-5 flex flex-col h-full" title="Asset Mix" subtitle="Equity, Debt, Gold & Cash balance">
+            <div className="flex-1 flex flex-col justify-between space-y-3 text-xs">
+              <div className="space-y-2.5">
+                {assetAllocation.map((cls) => (
+                  <div key={cls.name} className="space-y-1">
+                    <div className="flex justify-between">
+                      <span className="font-medium">{cls.name}</span>
+                      <span className="font-mono">
+                        {formatINR(cls.paise)} ({cls.pct.toFixed(1)}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${cls.pct}%`,
+                          backgroundColor:
+                            cls.name === 'Equity'
+                              ? '#38D9FF'
+                              : cls.name === 'Debt'
+                                ? '#5378FF'
+                                : cls.name === 'Gold'
+                                  ? '#FFB547'
+                                  : '#24D6A1',
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-[var(--bg-primary)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${cls.pct}%`,
-                        backgroundColor:
-                          cls.name === 'Equity'
-                            ? '#38D9FF'
-                            : cls.name === 'Debt'
-                            ? '#5378FF'
-                            : cls.name === 'Gold'
-                            ? '#FFB547'
-                            : '#24D6A1',
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-              <div className="rounded-xl bg-[#FFB547]/10 border border-[#FFB547]/30 p-3 flex items-start gap-2.5 text-xs">
-                <AlertTriangle className="h-4 w-4 text-[#FFB547] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold text-[#FFB547]">Concentration Watch: 78.3% Equity Weight</div>
-                  <p className="text-[var(--text-secondary)] mt-0.5">
-                    Your equity exposure is tilted toward Indian large-cap stocks. Consider maintaining emergency liquidity in Debt/Cash buffers according to your horizon.
-                  </p>
-                </div>
+                ))}
+              </div>
+
+              <div className="rounded-xl surface-elevated px-3 py-2.5 border border-[var(--border-subtle)] flex items-center justify-between">
+                <span className="text-[var(--text-secondary)]">Equity Share</span>
+                <span className="font-mono font-semibold text-[#38D9FF]">{equityPct.toFixed(1)}%</span>
               </div>
             </div>
           </PanelCard>
         </div>
       )}
 
-      {/* SIP Analyzer & Overlap */}
+      {/* SIP Planner (Shown cleanly in Overview & SIP tab) */}
       {(activeTab === 'overview' || activeTab === 'sip') && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
           <PanelCard
-            className="xl:col-span-7"
-            title="Interactive SIP Growth Simulator"
-            subtitle="Illustrative compounding projection — not guaranteed market returns"
+            className="xl:col-span-7 flex flex-col h-full"
+            title="SIP Growth Projection"
+            subtitle="Choose monthly amount, years & return rate"
+            action={
+              <span className="font-mono text-xs font-bold text-[#24D6A1]">
+                Yr {sipYears}: {formatINR(nominalPaise, { compact: true })}
+              </span>
+            }
           >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-xs">
-              <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Monthly SIP: ₹{sipMonthlyRupees.toLocaleString('en-IN')}</label>
-                <input type="range" min={2000} max={150000} step={1000} value={sipMonthlyRupees} onChange={(e) => setSipMonthlyRupees(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-subtle)] text-[11px]">
+              <div className="flex items-center gap-1">
+                <span className="text-[var(--text-muted)] mr-1">SIP:</span>
+                {[15000, 30000, 50000, 100000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setSipMonthlyRupees(amt)}
+                    className={`px-2 py-1 rounded-md font-mono ${
+                      sipMonthlyRupees === amt ? 'bg-[#38D9FF] text-[#080B12] font-bold' : 'surface-elevated text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    ₹{amt >= 100000 ? '1L' : `${amt / 1000}k`}
+                  </button>
+                ))}
               </div>
-              <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Duration: {sipYears} yrs</label>
-                <input type="range" min={3} max={30} value={sipYears} onChange={(e) => setSipYears(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
+
+              <div className="flex items-center gap-1">
+                <span className="text-[var(--text-muted)] mr-1">Years:</span>
+                {[5, 10, 12, 15, 20].map((yrs) => (
+                  <button
+                    key={yrs}
+                    type="button"
+                    onClick={() => setSipYears(yrs)}
+                    className={`px-2 py-1 rounded-md font-mono ${
+                      sipYears === yrs ? 'bg-[#9B7CFF] text-white font-bold' : 'surface-elevated text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {yrs}Y
+                  </button>
+                ))}
               </div>
-              <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Assumed Return: {sipReturnPct}%</label>
-                <input type="range" min={6} max={18} step={0.5} value={sipReturnPct} onChange={(e) => setSipReturnPct(Number(e.target.value))} className="w-full accent-[#24D6A1]" />
-              </div>
-              <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Inflation: {sipInflationPct}%</label>
-                <input type="range" min={3} max={10} step={0.5} value={sipInflationPct} onChange={(e) => setSipInflationPct(Number(e.target.value))} className="w-full accent-[#FFB547]" />
+
+              <div className="flex items-center gap-1">
+                <span className="text-[var(--text-muted)] mr-1">Return:</span>
+                {[10, 12, 15].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setSipReturnPct(r)}
+                    className={`px-2 py-1 rounded-md font-mono ${
+                      sipReturnPct === r ? 'bg-[#24D6A1] text-[#080B12] font-bold' : 'surface-elevated text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {r}%
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 mb-4 text-xs">
-              <div className="surface-elevated rounded-xl p-3">
-                <div className="text-[10px] text-[var(--text-muted)]">Total Invested</div>
-                <div className="font-mono font-bold text-sm mt-0.5">{formatINR(finalSipPoint?.investedPaise ?? 0)}</div>
+            <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
+              <div className="rounded-lg surface-elevated px-3 py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">Principal</div>
+                <div className="font-mono font-semibold">{formatINR(investedPaise, { compact: true })}</div>
               </div>
-              <div className="surface-elevated rounded-xl p-3">
-                <div className="text-[10px] text-[var(--text-muted)]">Illustrative Corpus</div>
-                <div className="font-mono font-bold text-sm text-[#38D9FF] mt-0.5">{formatINR(finalSipPoint?.nominalValuePaise ?? 0)}</div>
+              <div className="rounded-lg surface-elevated px-3 py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">Est. Gains</div>
+                <div className="font-mono font-semibold text-[#24D6A1]">+{formatINR(gainPaise, { compact: true })}</div>
               </div>
-              <div className="surface-elevated rounded-xl p-3">
-                <div className="text-[10px] text-[var(--text-muted)]">Inflation-Adjusted Value</div>
-                <div className="font-mono font-bold text-sm text-[#24D6A1] mt-0.5">{formatINR(finalSipPoint?.inflationAdjustedPaise ?? 0)}</div>
+              <div className="rounded-lg surface-elevated px-3 py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">Total Value</div>
+                <div className="font-mono font-semibold text-[#38D9FF]">{formatINR(nominalPaise, { compact: true })}</div>
               </div>
             </div>
 
-            <div className="h-52">
+            <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={sipProjection.map((p) => ({ year: `Yr ${p.year}`, invested: Math.round(p.investedPaise / 100), nominal: Math.round(p.nominalValuePaise / 100), real: Math.round(p.inflationAdjustedPaise / 100) }))}>
+                <ComposedChart data={sipChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
                   <XAxis dataKey="year" stroke="#64748B" fontSize={11} />
                   <YAxis stroke="#64748B" fontSize={11} tickFormatter={(v) => `₹${(v / 100000).toFixed(0)}L`} />
