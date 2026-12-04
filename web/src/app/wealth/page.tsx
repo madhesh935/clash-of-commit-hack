@@ -325,59 +325,50 @@ function WealthContent() {
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
                   <XAxis dataKey="year" stroke="#64748B" fontSize={11} />
                   <YAxis stroke="#64748B" fontSize={11} tickFormatter={(v) => `₹${(v / 100000).toFixed(0)}L`} />
-                  <Tooltip formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`} contentStyle={{ backgroundColor: '#151B29', borderRadius: '10px', fontSize: '12px' }} />
-                  <Area type="monotone" dataKey="nominal" name="Projected Nominal" stroke="#38D9FF" fill="#38D9FF" fillOpacity={0.2} />
-                  <Area type="monotone" dataKey="real" name="Inflation-Adjusted" stroke="#24D6A1" fill="#24D6A1" fillOpacity={0.14} />
-                  <Area type="monotone" dataKey="invested" name="Invested Principal" stroke="#94A3B8" fill="#94A3B8" fillOpacity={0.08} />
-                </AreaChart>
+                  <Tooltip
+                    formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+                    contentStyle={{ backgroundColor: '#151B29', borderColor: 'rgba(148,163,184,0.2)', borderRadius: '10px', fontSize: '12px' }}
+                  />
+                  <Bar dataKey="invested" stackId="corpus" name="Invested Principal" fill="#5378FF" radius={[0, 0, 4, 4]} />
+                  <Bar dataKey="gains" stackId="corpus" name="Compounding Gains" fill="#38D9FF" radius={[4, 4, 0, 0]} />
+                  <Line type="monotone" dataKey="real" name="Inflation-Adjusted" stroke="#FFB547" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
-            <p className="mt-2 text-[11px] text-[var(--text-muted)]">
-              Disclaimer: Projections use constant compounding assumptions for educational planning only and are not guaranteed returns.
-            </p>
           </PanelCard>
 
-          <PanelCard className="xl:col-span-5" title="SIP Overlap Detection" subtitle="Identifies redundant holdings & concentration risk across funds">
-            <div className="space-y-3">
-              {totals.activeSips.map((sip) => (
-                <div key={sip.id} className="rounded-xl surface-elevated p-3 text-xs space-y-1.5">
-                  <div className="flex justify-between font-semibold">
-                    <span>{sip.name}</span>
-                    <span className="font-mono text-[#38D9FF]">{formatINR(sip.monthlySipPaise ?? 0)}/mo</span>
+          <PanelCard className="xl:col-span-5 flex flex-col h-full" title="Active SIPs & Overlap" subtitle="Recurring monthly equity & hybrid SIPs">
+            <div className="flex-1 flex flex-col justify-between space-y-2.5 text-xs">
+              <div className="space-y-2">
+                {totals.activeSips.map((sip) => (
+                  <div key={sip.id} className="rounded-xl surface-elevated p-3 space-y-1">
+                    <div className="flex justify-between font-semibold">
+                      <span>{sip.name}</span>
+                      <span className="font-mono text-[#38D9FF]">{formatINR(sip.monthlySipPaise ?? 0)}/mo</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">
+                      Value: {formatINR(sip.currentValuePaise)} • {sip.cagrPct}% CAGR
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">
-                    Invested: {formatINR(sip.investedPaise)} • Current: {formatINR(sip.currentValuePaise)}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {sip.overlapTags?.map((tag) => (
-                      <span key={tag} className="px-2 py-0.5 rounded bg-[var(--bg-primary)] text-[10px] text-[var(--text-muted)]">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
 
-              <div className="rounded-xl bg-[#9B7CFF]/12 border border-[#9B7CFF]/35 p-3.5 text-xs space-y-1.5">
-                <div className="flex items-center gap-1.5 font-semibold text-[#9B7CFF]">
-                  <Layers className="h-4 w-4" /> 64% Portfolio Overlap Detected
-                </div>
-                <p className="text-[var(--text-secondary)] leading-relaxed">
-                  <strong>Nifty 50 Index Direct</strong> and <strong>Mirae Asset Large Cap</strong> share heavy exposure to HDFC Bank, Reliance, and ICICI Bank. Consolidating redundant large-cap SIPs reduces fee drag and simplifies rebalancing.
-                </p>
+              <div className="rounded-xl surface-elevated p-3 border border-[#9B7CFF]/30 flex items-center justify-between">
+                <span className="text-[var(--text-secondary)]">Total EMI Load</span>
+                <span className="font-mono font-semibold text-[#FFB547]">{emiToIncomePct.toFixed(1)}% of income</span>
               </div>
             </div>
           </PanelCard>
         </div>
       )}
 
-      {/* Debt, Refinancing & Loan Eligibility Guide */}
-      {(activeTab === 'overview' || activeTab === 'debt') && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <PanelCard className="xl:col-span-7" title="Debt & Loan Management + Refinancing Simulator" subtitle={`Current EMI-to-Personal-Income Ratio: ${emiToIncomePct.toFixed(1)}%`}>
-            <div className="space-y-3 mb-4">
+      {/* Loans & Eligibility Tab */}
+      {activeTab === 'loans' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+          <PanelCard className="xl:col-span-6 flex flex-col h-full" title="Active Loans" subtitle={`Monthly EMI Ratio: ${emiToIncomePct.toFixed(1)}%`}>
+            <div className="space-y-2.5 text-xs">
               {loans.map((l) => (
-                <div key={l.id} className="rounded-xl surface-elevated p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div key={l.id} className="rounded-xl surface-elevated p-3 flex items-center justify-between gap-3">
                   <div>
                     <div className="font-semibold text-sm">{l.name}</div>
                     <div className="text-[var(--text-muted)]">{l.lender} • {l.interestRatePct}% p.a. • {l.remainingMonths} mos left</div>
@@ -389,36 +380,17 @@ function WealthContent() {
                 </div>
               ))}
             </div>
-
-            {homeLoan && (
-              <div className="rounded-xl bg-[#38D9FF]/10 border border-[#38D9FF]/30 p-4 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[#38D9FF]">Home Loan Refinancing Scenario</span>
-                  <span className="font-mono font-bold text-[#24D6A1]">
-                    Est. Monthly EMI Savings: {formatINR(Math.max(0, refiMonthlySavingsPaise))}/mo
-                  </span>
-                </div>
-                <label className="block text-[var(--text-secondary)]">
-                  Test Refinance Rate: <strong>{refinanceRate.toFixed(2)}% p.a.</strong> (Current: {homeLoan.interestRatePct}%)
-                </label>
-                <input type="range" min={7.0} max={9.5} step={0.05} value={refinanceRate} onChange={(e) => setRefinanceRate(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
-              </div>
-            )}
           </PanelCard>
 
-          <PanelCard
-            className="xl:col-span-5"
-            title="Transparent Loan Eligibility Guide"
-            subtitle="Calculated from user-entered inputs using standard 50% FOIR assumption"
-          >
+          <PanelCard className="xl:col-span-6 flex flex-col h-full" title="Loan Eligibility Estimator" subtitle="Estimated at 50% max EMI-to-income ratio">
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[var(--text-muted)] mb-1">Monthly Income (₹)</label>
+                  <label className="block text-[var(--text-muted)] mb-1">Income (₹/mo)</label>
                   <input type="number" value={eligIncomeRupees} onChange={(e) => setEligIncomeRupees(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-muted)] mb-1">Existing EMIs (₹)</label>
+                  <label className="block text-[var(--text-muted)] mb-1">EMIs (₹/mo)</label>
                   <input type="number" value={eligExistingEmiRupees} onChange={(e) => setEligExistingEmiRupees(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
                 </div>
                 <div>
@@ -427,23 +399,13 @@ function WealthContent() {
                 </div>
               </div>
 
-              <div className="rounded-xl surface-elevated p-4 space-y-2">
+              <div className="rounded-xl surface-elevated p-3.5 space-y-1">
                 <div className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-                  <Calculator className="h-3.5 w-3.5 text-[#38D9FF]" /> Estimated Eligibility Range (8.75% illustrative rate)
+                  <Calculator className="h-3.5 w-3.5 text-[#38D9FF]" /> Estimated Max Loan (8.75% p.a.)
                 </div>
                 <div className="text-xl font-bold font-mono text-[#24D6A1]">
                   ₹{Math.round(estimatedMaxLoanRupees * 0.85).toLocaleString('en-IN')} – ₹{estimatedMaxLoanRupees.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)]">
-                  Assumes 50% Fixed-Obligation-to-Income Ratio (max allowable new EMI: ₹{Math.round(maxSafeEmi).toLocaleString('en-IN')}/mo).
-                </div>
-              </div>
-
-              <div className="rounded-lg bg-[var(--surface-2)] p-2.5 flex items-start gap-2 text-[11px] text-[var(--text-secondary)]">
-                <ShieldCheck className="h-4 w-4 text-[#FFB547] shrink-0 mt-0.5" />
-                <span>
-                  Live CIBIL / Credit Bureau API is <strong>not connected</strong>. Estimates reflect your entered figures only and do not represent a lender credit check.
-                </span>
               </div>
             </div>
           </PanelCard>
@@ -455,9 +417,8 @@ function WealthContent() {
 
 export default function WealthPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-[var(--text-secondary)]">Loading Wealth Intelligence...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-[var(--text-secondary)]">Loading Wealth...</div>}>
       <WealthContent />
     </Suspense>
   );
 }
-
