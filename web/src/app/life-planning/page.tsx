@@ -115,12 +115,12 @@ function LifePlanningContent() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Retirement & Life Planning</h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Interactive retirement readiness, What-If simulator, life-event adjustments & competing goal trade-offs
+            Retirement readiness, what-if plans & major life goals
           </p>
         </div>
         <StatusPill variant={projection.readinessPct >= 75 ? 'success' : 'warning'}>
@@ -156,8 +156,8 @@ function LifePlanningContent() {
       </div>
 
       {/* Retirement Controls & Chart */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <PanelCard className="xl:col-span-4" title="Interactive Retirement Controls" subtitle="Changes recalculate charts instantaneously">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+        <PanelCard className="xl:col-span-4 flex flex-col h-full" title="Interactive Retirement Controls" subtitle="Changes recalculate charts instantaneously">
           <div className="space-y-3 text-xs">
             <div>
               <div className="flex justify-between mb-1"><span>Monthly SIP</span><strong className="font-mono">₹{monthlySipRupees.toLocaleString('en-IN')}</strong></div>
@@ -245,8 +245,8 @@ function LifePlanningContent() {
 
       {/* Life Context Manager & Goal Conflict Resolution */}
       {(activeTab === 'events' || activeTab === 'retirement' || activeTab === 'whatif') && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <PanelCard className="xl:col-span-6" title="Life Context Manager" subtitle="Select major life events to dynamically adjust scenario inputs">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+          <PanelCard className="xl:col-span-6 flex flex-col h-full" title="Life Context Manager" subtitle="Select major life events to dynamically adjust scenario inputs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {LIFE_EVENTS.map((ev) => {
                 const active = selectedEvents.includes(ev.id);
@@ -271,7 +271,7 @@ function LifePlanningContent() {
             </div>
           </PanelCard>
 
-          <PanelCard className="xl:col-span-6" title="Goal Conflict Resolution" subtitle="Compare competing goals & AI-assisted trade-off guidance">
+          <PanelCard className="xl:col-span-6 flex flex-col h-full" title="Goal Conflict Resolution" subtitle="Compare competing goals & AI-assisted trade-off guidance">
             <div className="space-y-2.5 mb-3">
               {goals
                 .filter((g) => ['House', 'Education', 'Emergency'].includes(g.category))
