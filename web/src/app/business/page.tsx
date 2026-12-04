@@ -3,7 +3,6 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  AlertTriangle,
   Briefcase,
   CheckCircle2,
   Minus,
@@ -22,7 +21,6 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
-import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateShort, formatINR } from '@/lib/format';
 
@@ -39,7 +37,6 @@ function BusinessContent() {
     inventory,
     receivables,
     payables,
-    transactions,
     addInventoryItem,
     updateInventoryStock,
     collectReceivable,
@@ -52,11 +49,6 @@ function BusinessContent() {
   const [newSkuCost, setNewSkuCost] = useState('250');
   const [newSkuReorder] = useState('40');
   const [showAddProduct, setShowAddProduct] = useState(false);
-
-  const businessExpenses = useMemo(
-    () => transactions.filter((t) => t.accountId === 'acc_business_01' && t.type === 'debit'),
-    [transactions]
-  );
 
   const agingSummary = useMemo(() => {
     const buckets: Record<'0-30' | '31-60' | '61-90' | '90+', number> = {
@@ -73,27 +65,46 @@ function BusinessContent() {
     return buckets;
   }, [receivables]);
 
-  const cashFlowSeries = useMemo(
-    () => [
-      { period: 'Wk 1 (Actual)', actual: 780000, projected: null },
-      { period: 'Wk 2 (Actual)', actual: 815000, projected: null },
-      { period: 'Wk 3 (Actual)', actual: 792000, projected: null },
-      { period: 'Wk 4 (Actual)', actual: Math.round(business.availableCashPaise / 100), projected: Math.round(business.availableCashPaise / 100) },
-      { period: 'Wk 5 (Proj)', actual: null, projected: 865000 },
-      { period: 'Wk 6 (Proj)', actual: null, projected: 740000 },
-      { period: 'Wk 7 (Proj)', actual: null, projected: 810000 },
-    ],
-    [business.availableCashPaise]
+  const openingBalancePaise = useMemo(
+    () => Math.max(0, business.availableCashPaise - business.monthlyRevenuePaise + business.operatingExpensesPaise),
+    [business.availableCashPaise, business.monthlyRevenuePaise, business.operatingExpensesPaise]
   );
 
-  const revenueSeries = [
-    { day: 'Mon', revenue: 72000 },
-    { day: 'Tue', revenue: 88000 },
-    { day: 'Wed', revenue: 95000 },
-    { day: 'Thu', revenue: 81000 },
-    { day: 'Fri', revenue: 124000 },
-    { day: 'Sat', revenue: 112000 },
-  ];
+  const projectedClosingPaise = useMemo(
+    () => Math.max(0, business.availableCashPaise + business.pendingReceivablesPaise - business.outstandingPayablesPaise),
+    [business.availableCashPaise, business.pendingReceivablesPaise, business.outstandingPayablesPaise]
+  );
+
+  const cashFlowSeries = useMemo(() => {
+    const startRupees = Math.round(openingBalancePaise / 100);
+    const curRupees = Math.round(business.availableCashPaise / 100);
+    const endRupees = Math.round(projectedClosingPaise / 100);
+    const stepPast = (curRupees - startRupees) / 3;
+    const stepProj = (endRupees - curRupees) / 3;
+    return [
+      { period: 'Wk 1 (Actual)', actual: Math.round(startRupees), projected: null },
+      { period: 'Wk 2 (Actual)', actual: Math.round(startRupees + stepPast), projected: null },
+      { period: 'Wk 3 (Actual)', actual: Math.round(startRupees + stepPast * 2), projected: null },
+      { period: 'Wk 4 (Actual)', actual: curRupees, projected: curRupees },
+      { period: 'Wk 5 (Proj)', actual: null, projected: Math.round(curRupees + stepProj) },
+      { period: 'Wk 6 (Proj)', actual: null, projected: Math.round(curRupees + stepProj * 2) },
+      { period: 'Wk 7 (Proj)', actual: null, projected: endRupees },
+    ];
+  }, [openingBalancePaise, business.availableCashPaise, projectedClosingPaise]);
+
+  const revenueSeries = useMemo(() => {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const totals = new Map<string, number>(days.map((d) => [d, 0]));
+    sales.forEach((s) => {
+      const dt = new Date(s.date);
+      const label = Number.isNaN(dt.getTime())
+        ? 'Mon'
+        : dt.toLocaleDateString('en-IN', { weekday: 'short' });
+      const key = days.includes(label) ? label : 'Mon';
+      totals.set(key, (totals.get(key) ?? 0) + Math.round(s.totalAmountPaise / 100));
+    });
+    return days.map((day) => ({ day, revenue: totals.get(day) ?? 0 }));
+  }, [sales]);
 
   const handleAddProduct = (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,14 +125,14 @@ function BusinessContent() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Small-Business Financial Command — {business.name}
+            Business Operations — {business.name}
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            GSTIN {business.gstin || '29AABCS1429B1ZS'} • Revenue, expenses, SKU inventory, AR/AP aging & projected working capital
+            GSTIN {business.gstin || '29AABCS1429B1ZS'} • Sales, expenses, inventory & invoices
           </p>
         </div>
         <button
@@ -151,7 +162,6 @@ function BusinessContent() {
         {[
           { id: 'overview', label: 'Business Overview' },
           { id: 'sales', label: 'Sales & Revenue' },
-          { id: 'expenses', label: 'Expenses' },
           { id: 'inventory', label: 'Inventory' },
           { id: 'ar-ap', label: 'Receivables & Payables' },
           { id: 'cashflow', label: 'Cash Flow' },
