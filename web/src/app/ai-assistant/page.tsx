@@ -228,25 +228,68 @@ export default function AIAssistantPage() {
 
   const handleVoiceInput = () => {
     if (micActive) {
+      recognitionRef.current?.stop();
       setMicActive(false);
       return;
     }
-    setMicActive(true);
-    setVoiceTranscript('Listening (Simulated Voice Input)...');
-    setTimeout(() => {
-      setVoiceTranscript('Recognized: "Log ₹320 coffee and snacks at Third Wave Coffee via UPI"');
-      addTransaction({
-        merchant: 'Third Wave Coffee Roasters',
-        description: 'Voice-logged expense',
-        category: 'Dining & Food',
-        type: 'debit',
-        paymentMethod: 'UPI',
-        accountId: 'acc_personal_01',
-        amountPaise: 32_000,
-        isSimulated: true,
+
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      pushToast({
+        title: 'Voice input unsupported in this browser',
+        description: 'Please use Chrome or Edge with microphone access enabled.',
+        variant: 'warning',
       });
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = SPEECH_LANG_MAP[language];
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      let isFinal = false;
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+        if (event.results[i].isFinal) isFinal = true;
+      }
+      const cleaned = transcript.trim();
+      setInput(cleaned);
+      setVoiceTranscript(isFinal ? '' : `Listening (${language}): "${cleaned}"`);
+    };
+
+    recognition.onerror = (event) => {
       setMicActive(false);
-    }, 1500);
+      setVoiceTranscript('');
+      if (event.error !== 'aborted') {
+        pushToast({
+          title: 'Microphone error',
+          description:
+            event.error === 'not-allowed'
+              ? 'Microphone permission was denied. Allow mic access in your browser.'
+              : `Speech recognition error: ${event.error}`,
+          variant: 'danger',
+        });
+      }
+    };
+
+    recognition.onend = () => {
+      setMicActive(false);
+      setVoiceTranscript('');
+      recognitionRef.current = null;
+    };
+
+    recognitionRef.current = recognition;
+    setVoiceTranscript(`Listening in ${language}... speak your question`);
+    setMicActive(true);
+    recognition.start();
   };
 
   const handleSaveJournal = (e: React.FormEvent) => {
@@ -268,10 +311,10 @@ export default function AIAssistantPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Emotionally Intelligent AI Financial Companion
+            AI Financial Companion
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Supportive, non-judgmental multilingual financial guidance, simulated voice logging & daily reflection journal
+            Multilingual money assistant, live voice input & daily notes
           </p>
         </div>
 
@@ -294,36 +337,100 @@ export default function AIAssistantPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch xl:h-[calc(100vh-11.5rem)] xl:min-h-[560px]">
         {/* Main Conversational Panel */}
         <PanelCard
-          className="xl:col-span-8 flex flex-col"
-          title="Conversational Financial Companion"
-          subtitle="Context-aware charts & gentle personalized guidance"
-          action={
-            <button
-              onClick={handleSimulatedVoice}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                micActive ? 'bg-[#FF5B70] text-white animate-pulse' : 'surface-elevated text-[#38D9FF]'
-              }`}
-            >
-              {micActive ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-              {micActive ? 'Listening...' : 'Voice Expense Log (Sim)'}
-            </button>
-          }
+          className="xl:col-span-8 flex flex-col h-[72vh] xl:h-full min-h-0 overflow-hidden"
+          title="Financial Assistant"
+          subtitle="Ask questions by text or voice"
           glass
         >
-          {voiceTranscript && (
-            <div className="mb-3 rounded-lg bg-[#38D9FF]/12 border border-[#38D9FF]/30 px-3 py-2 text-xs text-[#38D9FF]">
-              {voiceTranscript}
-            </div>
-          )}
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            {voiceTranscript && (
+              <div className="mb-3 rounded-lg bg-[#38D9FF]/12 border border-[#38D9FF]/30 px-3 py-2 text-xs text-[#38D9FF] flex items-center gap-2 shrink-0">
+                <span className="h-2 w-2 rounded-full bg-[#FF5B70] animate-ping shrink-0" />
+                <span>{voiceTranscript}</span>
+              </div>
+            )}
 
-          {/* Context Strip */}
-          <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
-            <div className="surface-elevated rounded-lg p-2.5">
-              <div className="text-[10px] text-[var(--text-muted)]">Personal Balance</div>
-              <div className="font-mono font-semibold text-[#38D9FF]">{formatINR(personalBalance)}</div>
+            {/* Live Context Strip */}
+            <div className="grid grid-cols-3 gap-2 mb-3 text-xs shrink-0">
+              <div className="surface-elevated rounded-lg p-2.5">
+                <div className="text-[10px] text-[var(--text-muted)]">Personal Balance</div>
+                <div className="font-mono font-semibold text-[#38D9FF]">{formatINR(personalBalance)}</div>
+              </div>
+              <div className="surface-elevated rounded-lg p-2.5">
+                <div className="text-[10px] text-[var(--text-muted)]">Monthly Outflow</div>
+                <div className="font-mono font-semibold text-[#FFB547]">{formatINR(personalOutflow)}</div>
+              </div>
+              <div className="surface-elevated rounded-lg p-2.5">
+                <div className="text-[10px] text-[var(--text-muted)]">Savings Rate</div>
+                <div className="font-mono font-semibold text-[#24D6A1]">{savingsRatePct}%</div>
+              </div>
+            </div>
+
+            {/* Messages (scrollable container inside fixed viewport panel) */}
+            <div ref={messagesListRef} className="flex-1 overflow-y-auto space-y-3 pr-1.5 mb-3 min-h-0 flex flex-col">
+              {messages.length === 0 && !isStreaming && (
+                <div className="my-auto flex flex-col items-center justify-center text-center py-8 px-4 gap-2 text-[var(--text-muted)]">
+                  <div className="h-10 w-10 rounded-xl bg-[#9B7CFF]/15 text-[#9B7CFF] flex items-center justify-center">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] font-medium">
+                    Ready to assist in {language}
+                  </p>
+                  <p className="text-[11px] max-w-sm">
+                    Type a question or use the Voice button to ask about your accounts, budgets, or plans.
+                  </p>
+                </div>
+              )}
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`flex gap-2.5 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  {m.sender === 'ai' && (
+                    <div className="h-7 w-7 rounded-lg bg-[#9B7CFF]/20 text-[#9B7CFF] flex items-center justify-center shrink-0 mt-0.5">
+                      <Sparkles className="h-3.5 w-3.5" />
+                    </div>
+                  )}
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs space-y-2.5 ${
+                      m.sender === 'user'
+                        ? 'bg-[#5378FF] text-white'
+                        : 'surface-elevated text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <p className="leading-relaxed">{m.text}</p>
+                    {m.chartData && (
+                      <div className="h-32 w-full min-w-[240px] bg-[var(--bg-primary)]/50 rounded-xl p-2">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={m.chartData}>
+                            <XAxis dataKey="name" stroke="#64748B" fontSize={10} />
+                            <YAxis stroke="#64748B" fontSize={10} tickFormatter={(v) => `₹${v / 1000}k`} />
+                            <Tooltip formatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`} contentStyle={{ backgroundColor: '#151B29', fontSize: '11px', borderRadius: '8px' }} />
+                            <Bar dataKey="value" fill="#38D9FF" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                    {m.actionLink && (
+                      <Link
+                        href={m.actionLink.href}
+                        className="inline-block px-2.5 py-1 rounded-lg bg-[#38D9FF]/15 text-[#38D9FF] text-[11px] font-medium hover:underline"
+                      >
+                        {m.actionLink.label} →
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {isStreaming && (
+                <div className="text-xs text-[#9B7CFF] flex items-center gap-2 pl-9">
+                  <span className="h-2 w-2 rounded-full bg-[#9B7CFF] animate-ping" />
+                  Composing supportive response in {language}...
+                </div>
+              )}
             </div>
             <div className="surface-elevated rounded-lg p-2.5">
               <div className="text-[10px] text-[var(--text-muted)]">Savings Rate</div>
