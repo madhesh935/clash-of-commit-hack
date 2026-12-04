@@ -13,9 +13,33 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateShort, formatINR } from '@/lib/format';
 import { SpendingHeatmapD3 } from '@/components/visualization/SpendingHeatmapD3';
+import type { Transaction } from '@/types';
+
+/** Rupees spent per day (last 7) or per week (last 4), oldest first. */
+function spendingByPeriod(transactions: Transaction[], period: 'daily' | 'weekly') {
+  const days = period === 'daily' ? 1 : 7;
+  const count = period === 'daily' ? 7 : 4;
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  return Array.from({ length: count }, (_, index) => {
+    const end = midnight.getTime() - (count - 1 - index) * days * 86_400_000;
+    const start = end - days * 86_400_000;
+    const paise = transactions
+      .filter((t) => t.type === 'debit' && Date.parse(t.date) >= start && Date.parse(t.date) < end)
+      .reduce((sum, t) => sum + t.amountPaise, 0);
+    const label =
+      period === 'daily'
+        ? new Date(start).toLocaleDateString('en-IN', { weekday: 'short' })
+        : index === count - 1
+          ? 'Last 7 days'
+          : `${count - 1 - index}w earlier`;
+    return { label, spend: Math.round(paise / 100) };
+  });
+}
 
 function PersonalContent() {
   const router = useRouter();
@@ -26,14 +50,29 @@ function PersonalContent() {
 
   const {
     accounts,
-    transactions,
-    budgets,
+    transactions: allTransactions,
+    budgets: allBudgets,
     subscriptions,
     setAddTxnModalOpen,
     setAddBudgetModalOpen,
     updateBudgetLimit,
     toggleSubscriptionStatus,
   } = useFinNexusStore();
+
+  // Live data covers every account; this page is about the personal one.
+  const transactions = useMemo(
+    () =>
+      LIVE
+        ? allTransactions.filter(
+            (t) => t.accountId === 'acc_personal_01' && (t.status === 'completed' || t.status === 'flagged')
+          )
+        : allTransactions,
+    [allTransactions]
+  );
+  const budgets = useMemo(
+    () => (LIVE ? allBudgets.filter((b) => b.accountId === 'acc_personal_01') : allBudgets),
+    [allBudgets]
+  );
 
   const [analyticsPeriod, setAnalyticsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
@@ -50,6 +89,7 @@ function PersonalContent() {
   const budgetUtilPct = (budgetTotalSpent / Math.max(1, budgetTotalLimit)) * 100;
 
   const analyticsSeries = useMemo(() => {
+    if (LIVE && analyticsPeriod !== 'monthly') return spendingByPeriod(transactions, analyticsPeriod);
     if (analyticsPeriod === 'daily') {
       return [
         { label: 'Mon', spend: 1850 },
@@ -73,7 +113,7 @@ function PersonalContent() {
       label: b.category.split(' ')[0],
       spend: Math.round(b.spentPaise / 100),
     }));
-  }, [analyticsPeriod, budgets]);
+  }, [analyticsPeriod, budgets, transactions]);
 
   const merchantSpend = useMemo(() => {
     const map = new Map<string, number>();
@@ -291,6 +331,9 @@ function PersonalContent() {
           subtitle={`Estimated active annual recurring commitment: ${formatINR(annualSubscriptionCost)}/yr`}
         >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {subscriptions.length === 0 && (
+              <p className="text-xs text-[var(--text-muted)]">No subscriptions are being tracked.</p>
+            )}
             {subscriptions.map((sub) => (
               <div key={sub.id} className="rounded-xl surface-elevated p-3.5 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between gap-2">

@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { LIVE } from '@/services/api/client';
 import { AccountContext } from '@/types';
 import { formatINR } from '@/lib/format';
 
@@ -31,7 +32,8 @@ interface WorkspaceOption {
 
 export default function WorkspaceSelectorPage() {
   const router = useRouter();
-  const { user, accounts, investments, setActiveContext, pushToast } = useFinNexusStore();
+  const { user, accounts, investments: sampleInvestments, setActiveContext, pushToast } = useFinNexusStore();
+  const investments = LIVE ? [] : sampleInvestments;
 
   const personalTotal =
     (accounts.find((a) => a.id === 'acc_personal_01')?.balancePaise ?? 0) +

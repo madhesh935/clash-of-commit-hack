@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateTime, formatINR } from '@/lib/format';
 
@@ -68,7 +69,7 @@ function ParentPortalContent() {
   const remainingFamilyBudgetPaise = Math.max(0, family.monthlyBudgetPaise - family.totalExpensesPaise);
 
   const familyGoals = useMemo(
-    () => goals.filter((g) => g.accountId === 'acc_family_01' || g.category === 'Education' || g.category === 'Travel'),
+    () => goals.filter((g) => g.accountId === 'acc_parent_01' || g.category === 'Education' || g.category === 'Travel'),
     [goals]
   );
 
@@ -97,6 +98,7 @@ function ParentPortalContent() {
       frequency: allwFreq,
       startDate: allwStartDate,
       spendingLimitPaise: Math.round(Number(allwDailyLimitRupees) * 100),
+      weeklyLimitPaise: LIVE ? Math.round(Number(allwDailyLimitRupees) * 100) * 3 : undefined,
       categoryRestrictions: allwRestrictions
         .split(',')
         .map((s) => s.trim())
@@ -524,7 +526,7 @@ function ParentPortalContent() {
                       <div>Allowance: <strong className="font-mono">{formatINR(a.monthlyAllowancePaise)}</strong></div>
                       <div>Daily Cap: <strong className="font-mono">{formatINR(a.spendingLimitPaise)}</strong></div>
                       <div>Approval Threshold: <strong className="font-mono">{formatINR(member?.approvalThresholdPaise ?? 100_000)}</strong></div>
-                      <div className="truncate">Blocked: <span className="text-[#FF5B70]">{a.categoryRestrictions.join(', ')}</span></div>
+                      <div className="truncate">Blocked: <span className="text-[#FF5B70]">{a.categoryRestrictions.join(', ') || 'None'}</span></div>
                     </div>
                   </div>
                 );

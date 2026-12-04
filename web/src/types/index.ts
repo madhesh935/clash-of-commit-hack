@@ -62,6 +62,7 @@ export interface FamilyMember {
   blockedCategories: string[];
   isFrozen: boolean;
   literacyScore?: number;
+  level?: number;
   streakDays?: number;
   badges?: string[];
 }
@@ -155,6 +156,7 @@ export interface Allowance {
   frequency: 'monthly' | 'weekly' | 'biweekly';
   startDate: string;
   spendingLimitPaise: number;
+  weeklyLimitPaise?: number; // live backend only
   categoryRestrictions: string[];
   status: 'active' | 'paused';
   lastDisbursedAt: string;
@@ -174,6 +176,12 @@ export interface ApprovalRequest {
   reason: string;
   status: 'pending' | 'approved' | 'rejected' | 'info_requested';
   parentNote?: string;
+  // Set by the live backend
+  ruleReason?: string;
+  recommendation?: 'approve' | 'reject' | 'review';
+  advice?: string;
+  paymentStatus?: string;
+  failureReason?: string;
 }
 
 export interface Business {
@@ -332,7 +340,7 @@ export interface AnomalyAlert {
   amountPaise: number;
   riskScore: number; // 0 to 100
   severity: 'low' | 'medium' | 'high' | 'critical';
-  detectionType: 'near_duplicate' | 'velocity_spike' | 'unusual_amount' | 'off_hours_merchant' | 'category_outlier';
+  detectionType: 'near_duplicate' | 'velocity_spike' | 'unusual_amount' | 'off_hours_merchant' | 'category_outlier' | 'new_merchant';
   timestamp: string;
   status: 'pending' | 'reviewed' | 'dismissed' | 'escalated';
   reason: string;

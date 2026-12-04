@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Download, FileText, Printer, Share2 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { LIVE } from '@/services/api/client';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { downloadCSV, formatINR } from '@/lib/format';
 
@@ -20,7 +21,17 @@ const REPORT_TYPES = [
 ];
 
 export default function ReportsPage() {
-  const { transactions, inventory, anomalies, pushToast } = useFinNexusStore();
+  const { accounts, transactions, inventory, anomalies, pushToast } = useFinNexusStore();
+
+  const personal = accounts.find((a) => a.id === 'acc_personal_01');
+  const totalCash = formatINR(accounts.reduce((sum, a) => sum + a.balancePaise, 0));
+  const personalNet = formatINR((personal?.monthlyInflowPaise ?? 0) - (personal?.monthlyOutflowPaise ?? 0));
+  const businessCash = formatINR(accounts.find((a) => a.id === 'acc_business_01')?.balancePaise ?? 0);
+  const liveSummary = {
+    English: `Total cash: ${totalCash} • Personal net flow, last 30 days: ${personalNet} • Business cash: ${businessCash}.`,
+    Tamil: `மொத்த இருப்பு: ${totalCash} • மாதாந்திர சேமிப்பு: ${personalNet} • வணிக இருப்பு: ${businessCash}.`,
+    Hindi: `कुल बैलेंस: ${totalCash} • मासिक बचत: ${personalNet} • व्यवसाय नकदी: ${businessCash}.`,
+  };
 
   const [bilingualLang, setBilingualLang] = useState<'English' | 'Tamil' | 'Hindi'>('English');
   const [previewReport, setPreviewReport] = useState(REPORT_TYPES[0]);
@@ -118,7 +129,9 @@ export default function ReportsPage() {
             <div className="rounded-xl surface-elevated p-4 text-xs space-y-2">
               <div className="font-semibold text-sm">{previewReport.title} — Executive Summary</div>
               <p className="text-[var(--text-secondary)]">
-                {bilingualLang === 'Tamil'
+                {LIVE
+                  ? liveSummary[bilingualLang]
+                  : bilingualLang === 'Tamil'
                   ? 'மொத்த நிகர மதிப்பு: ₹23.40L • மாதாந்திர சேமிப்பு: ₹42,000 (31%). வணிக இருப்பு: ₹8,40,000.'
                   : bilingualLang === 'Hindi'
                   ? 'कुल नेट वर्थ: ₹23.40L • मासिक बचत: ₹42,000 (31%). व्यवसाय नकदी: ₹8,40,000.'

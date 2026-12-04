@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BookHeart,
@@ -15,6 +15,8 @@ import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recha
 import { useFinNexusStore } from '@/store/useFinNexusStore';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
+import { LIVE } from '@/services/api/client';
+import { askCompanion } from '@/services/live/records';
 
 interface ChatMessage {
   id: string;
@@ -74,6 +76,15 @@ export default function AIAssistantPage() {
       actionLink: { label: 'View Personal Finance', href: '/personal' },
     },
   ]);
+
+  useEffect(() => {
+    if (!LIVE) return;
+    askCompanion('', 'English')
+      .then((reply) => setMessages((prev) => prev.map((m) => (m.id === 'm1' ? { ...m, ...reply } : m))))
+      .catch(() =>
+        setMessages((prev) => prev.map((m) => (m.id === 'm1' ? { ...m, text: 'I cannot reach your accounts right now.' } : m)))
+      );
+  }, []);
 
   const generateResponse = (prompt: string, lang: LanguageOption, id: string): ChatMessage => {
     const p = prompt.toLowerCase();
@@ -165,6 +176,16 @@ export default function AIAssistantPage() {
     setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInput('');
     setIsStreaming(true);
+
+    if (LIVE) {
+      askCompanion(content, language)
+        .catch(() => ({ text: 'I cannot reach your accounts right now. Please try again.' }))
+        .then((reply) => {
+          setMessages((prev) => [...prev, { id: aiId, sender: 'ai', language, ...reply }]);
+          setIsStreaming(false);
+        });
+      return;
+    }
 
     setTimeout(() => {
       const reply = generateResponse(content, language, aiId);

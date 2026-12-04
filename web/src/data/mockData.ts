@@ -55,7 +55,7 @@ export const INITIAL_ACCOUNTS: Account[] = [
     isDemoData: true,
   },
   {
-    id: 'acc_family_01',
+    id: 'acc_parent_01',
     name: 'Sharma Family Vault',
     type: 'family_parent',
     ownerName: 'Arjun & Meera Sharma',
@@ -218,7 +218,7 @@ export const INITIAL_TRANSACTIONS: Transaction[] = [
     description: 'Weekly groceries & fresh produce',
     date: '2026-12-02T19:45:00+05:30',
     category: 'Groceries',
-    accountId: 'acc_family_01',
+    accountId: 'acc_parent_01',
     accountName: 'Sharma Family Vault',
     accountType: 'family_parent',
     amountPaise: 284_000,
@@ -411,7 +411,7 @@ export const INITIAL_GOALS: SavingsGoal[] = [
     id: 'goal_2',
     name: 'Japan Family Vacation',
     category: 'Travel',
-    accountId: 'acc_family_01',
+    accountId: 'acc_parent_01',
     ownerName: 'Sharma Family',
     targetAmountPaise: 45_000_000, // ₹4,50,000
     savedAmountPaise: 24_500_000, // ₹2,45,000
@@ -435,7 +435,7 @@ export const INITIAL_GOALS: SavingsGoal[] = [
     id: 'goal_4',
     name: 'Aarav & Diya Higher Education',
     category: 'Education',
-    accountId: 'acc_family_01',
+    accountId: 'acc_parent_01',
     ownerName: 'Sharma Family',
     targetAmountPaise: 150_000_000, // ₹15,00,000
     savedAmountPaise: 68_000_000, // ₹6,80,000
@@ -478,7 +478,7 @@ export const INITIAL_FAMILY: FamilyGroup = {
       name: 'Arjun Sharma',
       role: 'parent',
       avatarInitials: 'AS',
-      accountId: 'acc_family_01',
+      accountId: 'acc_parent_01',
       availableBalancePaise: 12_500_000,
       monthlyAllowancePaise: 0,
       spentAmountPaise: 1_410_000,

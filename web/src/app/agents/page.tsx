@@ -5,7 +5,6 @@ import { Activity, Bot, CheckCircle2, Play, Sparkles, X } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateTime } from '@/lib/format';
-import { AgentRun } from '@/types';
 
 const AGENT_POSITIONS: Record<string, { x: number; y: number; color: string }> = {
   categorization: { x: 110, y: 70, color: '#38D9FF' },
@@ -21,7 +20,8 @@ const AGENT_POSITIONS: Record<string, { x: number; y: number; color: string }> =
 
 export default function AgentsObservatoryPage() {
   const { agents, triggerAgentPulse, addTransaction } = useFinNexusStore();
-  const [selectedAgent, setSelectedAgent] = useState<AgentRun | null>(agents[1] ?? agents[0]);
+  const [selectedId, setSelectedId] = useState<string | null>((agents[1] ?? agents[0])?.id ?? null);
+  const selectedAgent = agents.find((a) => a.id === selectedId) ?? null;
 
   const simulatePipelineRun = () => {
     addTransaction({
@@ -106,7 +106,7 @@ export default function AgentsObservatoryPage() {
               return (
                 <g
                   key={ag.agentId}
-                  onClick={() => setSelectedAgent(ag)}
+                  onClick={() => setSelectedId(ag.id)}
                   className="cursor-pointer"
                 >
                   <rect
@@ -141,7 +141,7 @@ export default function AgentsObservatoryPage() {
             return (
               <button
                 key={ag.id}
-                onClick={() => setSelectedAgent(ag)}
+                onClick={() => setSelectedId(ag.id)}
                 className={`text-left surface-card rounded-xl p-4 space-y-2.5 transition-all ${
                   isSel ? 'border-[#38D9FF] bg-[#38D9FF]/5' : 'hover:border-[#38D9FF]/35'
                 }`}
@@ -202,7 +202,7 @@ export default function AgentsObservatoryPage() {
             title={selectedAgent.agentName}
             subtitle="Execution Trace & Telemetry"
             action={
-              <button onClick={() => setSelectedAgent(null)} className="p-1 text-[var(--text-muted)]">
+              <button onClick={() => setSelectedId(null)} className="p-1 text-[var(--text-muted)]">
                 <X className="h-4 w-4" />
               </button>
             }
@@ -240,7 +240,7 @@ export default function AgentsObservatoryPage() {
               </div>
 
               <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
-                <span>Last Run: {formatDateTime(selectedAgent.lastExecution)}</span>
+                <span>Last Run: {selectedAgent.lastExecution ? formatDateTime(selectedAgent.lastExecution) : 'Never'}</span>
                 <span>Errors: {selectedAgent.failureCount}</span>
               </div>
             </div>
@@ -262,7 +262,7 @@ export default function AgentsObservatoryPage() {
                 <span className="font-semibold text-[#38D9FF]">{ag.agentName}</span>
                 <span className="text-[var(--text-secondary)]">{ag.currentTask}</span>
               </div>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">{formatDateTime(ag.lastExecution)}</span>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">{ag.lastExecution ? formatDateTime(ag.lastExecution) : 'Idle'}</span>
             </div>
           ))}
         </div>

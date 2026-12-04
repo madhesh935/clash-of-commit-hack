@@ -1,0 +1,587 @@
+{
+  "POST /auth/login": {
+    "request": {
+      "user_id": "user_owner"
+    },
+    "status": 200,
+    "response": {
+      "token": "user_owner.57f01db2b1cb40d692cbcd284de2d120a52edec21d79e52e480dd1458947e0e9",
+      "user_id": "user_owner",
+      "role": "owner",
+      "accounts": [
+        "acc_personal_01",
+        "acc_parent_01",
+        "acc_business_01",
+        "acc_teen_01",
+        "acc_teen_02",
+        "acc_teen_03"
+      ]
+    }
+  },
+  "POST /transactions": {
+    "request": {
+      "idempotency_key": "fixture-1",
+      "account_id": "acc_personal_01",
+      "amount_paise": 45000,
+      "merchant": "City Cafe"
+    },
+    "status": 200,
+    "response": {
+      "status": "posted",
+      "request_event_id": "81d9c042-1e93-4695-b22a-7a3c283f65aa"
+    }
+  },
+  "POST /demo/anomaly": {
+    "request": null,
+    "status": 200,
+    "response": {
+      "original": {
+        "status": "posted",
+        "request_event_id": "7fe66e45-8a3b-46a9-bb99-ee91d34b3213"
+      },
+      "duplicate": {
+        "status": "posted",
+        "request_event_id": "cfabf4a2-f8ba-4e15-869d-b8fd45710518"
+      },
+      "flagged": true
+    }
+  },
+  "POST /demo/replay": {
+    "request": null,
+    "status": 200,
+    "response": {
+      "events_replayed": 396,
+      "balances_match": true,
+      "balances": {
+        "acc_personal_01": 13259600,
+        "ext_world": -22793900,
+        "acc_parent_01": 4861200,
+        "acc_business_01": 3448100,
+        "acc_teen_01": 360400,
+        "acc_teen_02": 450700,
+        "acc_teen_03": 413900
+      },
+      "mismatches": {}
+    }
+  },
+  "GET /accounts": {
+    "request": null,
+    "status": 200,
+    "response": [
+      {
+        "account_id": "acc_personal_01",
+        "account_type": "personal",
+        "name": "Personal",
+        "balance_paise": 13259600,
+        "currency": "INR"
+      },
+      {
+        "account_id": "acc_parent_01",
+        "account_type": "family_parent",
+        "name": "Family (parent)",
+        "balance_paise": 4861200,
+        "currency": "INR"
+      },
+      {
+        "account_id": "acc_business_01",
+        "account_type": "business",
+        "name": "Business",
+        "balance_paise": 3448100,
+        "currency": "INR"
+      },
+      {
+        "account_id": "acc_teen_01",
+        "account_type": "family_teen",
+        "name": "Teen 1",
+        "balance_paise": 360400,
+        "currency": "INR"
+      },
+      {
+        "account_id": "acc_teen_02",
+        "account_type": "family_teen",
+        "name": "Teen 2",
+        "balance_paise": 450700,
+        "currency": "INR"
+      },
+      {
+        "account_id": "acc_teen_03",
+        "account_type": "family_teen",
+        "name": "Teen 3",
+        "balance_paise": 413900,
+        "currency": "INR"
+      }
+    ]
+  },
+  "GET /transactions?account_id=acc_business_01&limit=5": {
+    "request": null,
+    "status": 200,
+    "response": [
+      {
+        "seq": 752,
+        "event_id": "f87f5507-36d2-4bd0-a28f-9435aa8e751a",
+        "request_event_id": "cfabf4a2-f8ba-4e15-869d-b8fd45710518",
+        "account_id": "acc_business_01",
+        "counterparty_account_id": "ext_world",
+        "direction": "debit",
+        "amount_paise": 125000,
+        "currency": "INR",
+        "occurred_at": "2026-12-04T06:51:34.909752+00:00",
+        "source": "sandbox",
+        "merchant": "Metro Wholesale",
+        "description": "demo payment",
+        "category": "supplies"
+      },
+      {
+        "seq": 748,
+        "event_id": "68008d37-1eee-46dd-870d-b2b1920ffe56",
+        "request_event_id": "7fe66e45-8a3b-46a9-bb99-ee91d34b3213",
+        "account_id": "acc_business_01",
+        "counterparty_account_id": "ext_world",
+        "direction": "debit",
+        "amount_paise": 125000,
+        "currency": "INR",
+        "occurred_at": "2026-12-04T06:51:34.859280+00:00",
+        "source": "sandbox",
+        "merchant": "Metro Wholesale",
+        "description": "demo payment",
+        "category": "supplies"
+      },
+      {
+        "seq": 731,
+        "event_id": "1d6fa2cf-ab22-493c-92ea-f2f7326c4ef7",
+        "request_event_id": "790e1dff-5101-4e95-b2a5-807512a2dbd5",
+        "account_id": "acc_business_01",
+        "counterparty_account_id": "ext_world",
+        "direction": "debit",
+        "amount_paise": 693700,
+        "currency": "INR",
+        "occurred_at": "2026-12-03T12:28:00.000000+00:00",
+        "source": "sandbox",
+        "merchant": "Wholesale supplies",
+        "description": "",
+        "category": "supplies"
+      },
+      {
+        "seq": 730,
+        "event_id": "ae5adb79-a7fd-49c0-a1c7-bc61a9348798",
+        "request_event_id": "12d10aa2-5ecb-4885-8b10-5a0a61b7433b",
+        "account_id": "acc_business_01",
+        "counterparty_account_id": "ext_world",
+        "direction": "credit",
+        "amount_paise": 424100,
+        "currency": "INR",
+        "occurred_at": "2026-12-03T12:27:00.000000+00:00",
+        "source": "sandbox",
+        "merchant": "Counter sales",
+        "description": "",
+        "category": "sales"
+      },
+      {
+        "seq": 728,
+        "event_id": "98f14e63-7680-40c2-a15e-17d845281b59",
+        "request_event_id": "20f01e00-14b5-4d58-9728-ec21510c0f11",
+        "account_id": "acc_business_01",
+        "counterparty_account_id": "ext_world",
+        "direction": "debit",
+        "amount_paise": 889900,
+        "currency": "INR",
+        "occurred_at": "2026-12-02T12:25:00.000000+00:00",
+        "source": "sandbox",
+        "merchant": "Wholesale supplies",
+        "description": "",
+        "category": "supplies"
+      }
+    ]
+  },
+  "GET /events?after_seq=732&limit=3": {
+    "request": null,
+    "status": 200,
+    "response": [
+      {
+        "seq": 733,
+        "event_id": "81d9c042-1e93-4695-b22a-7a3c283f65aa",
+        "idempotency_key": "fixture-1:txn.requested",
+        "type": "txn.requested",
+        "account_id": "acc_personal_01",
+        "account_type": "personal",
+        "counterparty_account_id": "ext_world",
+        "direction": "debit",
+        "amount_paise": 45000,
+        "currency": "INR",
+        "occurred_at": "2026-12-04T06:51:34.669861+00:00",
+        "source": "user",
+        "payload": {
+          "merchant": "City Cafe",
+          "description": ""
+        }
+      },
+      {
+        "seq": 734,
+        "event_id": "edbea6d1-b3fd-4fc4-9b65-2f2a3b13c087",
+        "idempotency_key": "fixture-1:txn.categorized",
+        "type": "txn.categorized",
+        "account_id": "acc_personal_01",
+        "account_type": "personal",
+        "counterparty_account_id": null,
+        "direction": null,
+        "amount_paise": null,
+        "currency": "INR",
+        "occurred_at": "2026-12-04T06:51:34.669861+00:00",
+        "source": "user",
+        "payload": {
+          "request_event_id": "81d9c042-1e93-4695-b22a-7a3c283f65aa",
+          "category": "food",
+          "confidence": 0.9,
+          "rule": "keyword:cafe"
+        }
+      },
+      {
+        "seq": 735,
+        "event_id": "f5c1d5f2-6e29-4966-9a75-670ed062ac4f",
+        "idempotency_key": "fixture-1:txn.created",
+        "type": "txn.created",
+        "account_id": "acc_personal_01",
+        "account_type": "personal",
+        "counterparty_account_id": "ext_world",
+        "direction": "debit",
+        "amount_paise": 45000,
+        "currency": "INR",
+        "occurred_at": "2026-12-04T06:51:34.669861+00:00",
+        "source": "user",
+        "payload": {
+          "request_event_id": "81d9c042-1e93-4695-b22a-7a3c283f65aa",
+          "merchant": "City Cafe",
+          "category": "food"
+        }
+      }
+    ]
+  },
+  "GET /anomalies?account_id=acc_business_01": {
+    "request": null,
+    "status": 200,
+    "response": [
+      {
+        "seq": 753,
+        "event_id": "14560257-3c6e-4256-bf2e-9330ee9b35dd",
+        "idempotency_key": "demo-anomaly:18cb4b34a1d24156ac5e8ebe00acdc84:2:anomaly.flagged:near_duplicate",
+        "type": "anomaly.flagged",
+        "account_id": "acc_business_01",
+        "account_type": "business",
+        "counterparty_account_id": null,
+        "direction": null,
+        "amount_paise": null,
+        "currency": "INR",
+        "occurred_at": "2026-12-04T06:51:34.928924+00:00",
+        "source": "sandbox",
+        "payload": {
+          "event_ref": "f87f5507-36d2-4bd0-a28f-9435aa8e751a",
+          "kind": "near_duplicate",
+          "score": 1.0,
+          "matched_event_id": "68008d37-1eee-46dd-870d-b2b1920ffe56"
+        }
+      }
+    ]
+  },
+  "GET /forecast?account_id=acc_business_01&days=30": {
+    "request": null,
+    "status": 200,
+    "response": {
+      "account_id": "acc_business_01",
+      "horizon_days": 30,
+      "starting_balance_paise": 3448100,
+      "dates": [
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08",
+        "2026-12-09",
+        "2026-12-10",
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-14",
+        "2026-12-15",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-25",
+        "2026-12-26",
+        "2026-12-27",
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-30",
+        "2026-12-31",
+        "2027-01-01",
+        "2027-01-02",
+        "2027-01-03"
+      ],
+      "p10": [
+        3024800,
+        2722800,
+        2493000,
+        2230300,
+        1979000,
+        1745200,
+        2351000,
+        2099300,
+        1912300,
+        1682500,
+        1489900,
+        1266900,
+        1085000,
+        924100,
+        758700,
+        511200,
+        208300,
+        16600,
+        -131400,
+        671200,
+        440100,
+        260500,
+        55300,
+        -181400,
+        -433000,
+        -562700,
+        -799200,
+        -1014000,
+        -1256900,
+        -1412800
+      ],
+      "p50": [
+        3282400,
+        3081700,
+        2898200,
+        2727200,
+        2532100,
+        2336900,
+        2940600,
+        2767200,
+        2568400,
+        2375700,
+        2194900,
+        1987400,
+        1806100,
+        1597000,
+        1419400,
+        1226000,
+        1043500,
+        865500,
+        685000,
+        1531700,
+        1296300,
+        1095000,
+        931400,
+        770600,
+        587300,
+        387600,
+        216600,
+        90600,
+        -170300,
+        -307000
+      ],
+      "p90": [
+        3452600,
+        3368100,
+        3273000,
+        3136600,
+        2999500,
+        2856200,
+        3484100,
+        3373500,
+        3217400,
+        3102400,
+        2933800,
+        2747800,
+        2613400,
+        2453300,
+        2265800,
+        2109600,
+        1919300,
+        1789600,
+        1651100,
+        2469400,
+        2331100,
+        2165600,
+        1959200,
+        1837200,
+        1676800,
+        1479100,
+        1307700,
+        1125500,
+        991300,
+        803700
+      ],
+      "shortage_date": "2027-01-02"
+    }
+  },
+  "POST /forecast/scenario": {
+    "request": {
+      "account_id": "acc_business_01",
+      "days": 30,
+      "income_change_pct": 20,
+      "expense_change_pct": -10,
+      "invoice_delay_days": 7
+    },
+    "status": 200,
+    "response": {
+      "account_id": "acc_business_01",
+      "horizon_days": 30,
+      "starting_balance_paise": 3448100,
+      "dates": [
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08",
+        "2026-12-09",
+        "2026-12-10",
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-14",
+        "2026-12-15",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-25",
+        "2026-12-26",
+        "2026-12-27",
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-30",
+        "2026-12-31",
+        "2027-01-01",
+        "2027-01-02",
+        "2027-01-03"
+      ],
+      "p10": [
+        3215120,
+        3107540,
+        3065090,
+        2978150,
+        2959010,
+        2891300,
+        2885420,
+        2851610,
+        2859320,
+        2848940,
+        2833130,
+        2790440,
+        2812100,
+        3645370,
+        3697990,
+        3623800,
+        3581260,
+        3597850,
+        3648550,
+        3598990,
+        3617470,
+        3575470,
+        3557470,
+        3560770,
+        3512770,
+        3522250,
+        4485080,
+        4494650,
+        4466870,
+        4503050
+      ],
+      "p50": [
+        3505610,
+        3479240,
+        3498200,
+        3544790,
+        3531200,
+        3548240,
+        3539630,
+        3575960,
+        3580070,
+        3587870,
+        3595130,
+        3582650,
+        3618980,
+        4411180,
+        4431850,
+        4433050,
+        4440190,
+        4467100,
+        4481350,
+        4517290,
+        4500880,
+        4505980,
+        4522840,
+        4554160,
+        4594090,
+        4594420,
+        5623580,
+        5681330,
+        5629700,
+        5703860
+      ],
+      "p90": [
+        3677900,
+        3800480,
+        3885530,
+        3975170,
+        4031390,
+        4080380,
+        4141430,
+        4206170,
+        4249490,
+        4331090,
+        4360160,
+        4373720,
+        4427180,
+        5248720,
+        5313310,
+        5356720,
+        5410270,
+        5435890,
+        5530540,
+        5532520,
+        5577640,
+        5632060,
+        5570440,
+        5662360,
+        5700880,
+        5699380,
+        6720950,
+        6764270,
+        6846890,
+        6875750
+      ],
+      "shortage_date": null
+    }
+  },
+  "POST /demo/payment-failure": {
+    "request": null,
+    "status": 200,
+    "response": {
+      "armed": true
+    }
+  },
+  "POST /transactions (after payment-failure)": {
+    "request": {
+      "idempotency_key": "fixture-4",
+      "account_id": "acc_personal_01",
+      "amount_paise": 9900,
+      "merchant": "City Cafe"
+    },
+    "status": 503,
+    "response": {
+      "detail": "payment interrupted",
+      "request_event_id": "96046fdb-c896-4d3d-804e-2609663fc020"
+    }
+  }
+}

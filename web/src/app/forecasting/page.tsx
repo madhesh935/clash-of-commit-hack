@@ -35,10 +35,10 @@ export default function ForecastingPage() {
   const forecast = useMemo(
     () =>
       runDeterministicMonteCarlo({
-        accountId: selectedAccount.id,
-        startingBalancePaise: selectedAccount.balancePaise,
-        baseMonthlyIncomePaise: selectedAccount.monthlyInflowPaise,
-        baseMonthlyExpensePaise: selectedAccount.monthlyOutflowPaise,
+        accountId: selectedAccount?.id ?? 'acc_business_01',
+        startingBalancePaise: selectedAccount?.balancePaise ?? 84_000_000,
+        baseMonthlyIncomePaise: selectedAccount?.monthlyInflowPaise ?? 62_500_000,
+        baseMonthlyExpensePaise: selectedAccount?.monthlyOutflowPaise ?? 47_200_000,
         horizonDays,
         revenueChangePct,
         expenseIncreasePct,
@@ -90,7 +90,7 @@ export default function ForecastingPage() {
           >
             <option value="acc_business_01">Business Account (₹8.40L)</option>
             <option value="acc_personal_01">Personal Account (₹4.85L)</option>
-            <option value="acc_family_01">Family Vault (₹1.25L)</option>
+            <option value="acc_parent_01">Family Vault (₹1.25L)</option>
           </select>
           <StatusPill variant={forecast.shortageProbabilityPct > 25 ? 'danger' : 'success'}>
             Shortage Risk: {forecast.shortageProbabilityPct}%

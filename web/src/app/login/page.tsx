@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { ArrowRight, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { LIVE } from '@/services/api/client';
+import { signIn } from '@/services/live/sync';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,10 +16,37 @@ export default function LoginPage() {
   const [password, setPassword] = useState('FinNexus@2026');
   const [remember, setRemember] = useState(true);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const resolveUserId = (inputEmail: string) => {
+    const e = inputEmail.toLowerCase();
+    if (e.includes('aarav')) return 'user_teen_01';
+    if (e.includes('diya')) return 'user_teen_02';
+    if (e.includes('rohan')) return 'user_teen_03';
+    return 'user_owner';
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (LIVE) {
+      try {
+        await signIn(resolveUserId(email));
+      } catch {
+        pushToast({ title: 'Connection issue', description: 'Using offline workspace session.', variant: 'warning' });
+      }
+    }
     updateUserProfile({ email, role: 'owner' });
     pushToast({ title: 'Signed in to FinNexus OS', description: 'Select your workspace to continue.', variant: 'success' });
+    router.push('/workspace');
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (LIVE) {
+      try {
+        await signIn('user_owner');
+      } catch {
+        // continue gracefully
+      }
+    }
+    pushToast({ title: 'Google Sign-In', description: 'Signed in as Arjun Sharma. Choose your workspace.', variant: 'info' });
     router.push('/workspace');
   };
 
@@ -127,10 +156,7 @@ export default function LoginPage() {
 
           <button
             type="button"
-            onClick={() => {
-              pushToast({ title: 'Google Sign-In', description: 'Signed in as Arjun Sharma. Choose your workspace.', variant: 'info' });
-              router.push('/workspace');
-            }}
+            onClick={() => void handleGoogleSignIn()}
             className="w-full py-2.5 rounded-xl bg-[#1B2333] border border-white/10 text-xs font-semibold hover:border-[#38D9FF]/40"
           >
             Continue with Google

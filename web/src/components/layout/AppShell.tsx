@@ -30,6 +30,7 @@ import {
 import { useFinNexusStore } from '@/store/useFinNexusStore';
 import { formatINR } from '@/lib/format';
 import { GlobalModals } from '@/components/modals/GlobalModals';
+import { LIVE } from '@/services/api/client';
 
 interface NavItem {
   label: string;
@@ -90,13 +91,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [sidebarCollapsed]);
 
-  // Live sandbox transaction stream when toggled on
+  // Mock mode only: with the live backend the server generates the stream
   useEffect(() => {
-    if (!sandboxStreaming) return;
+    if (LIVE || !sandboxStreaming) return;
     const merchants = [
       { m: 'Swiggy Food Delivery', c: 'Dining & Food', amt: 48_000, acc: 'acc_personal_01', t: 'debit' as const },
       { m: 'Kaveri Supermart Hub', c: 'Customer Collection', amt: 420_000, acc: 'acc_business_01', t: 'credit' as const },
-      { m: 'Blinkit Express', c: 'Groceries', amt: 62_000, acc: 'acc_family_01', t: 'debit' as const },
+      { m: 'Blinkit Express', c: 'Groceries', amt: 62_000, acc: 'acc_parent_01', t: 'debit' as const },
       { m: 'Namma Metro SmartCard', c: 'Utilities', amt: 25_000, acc: 'acc_personal_01', t: 'debit' as const },
     ];
     let idx = 0;

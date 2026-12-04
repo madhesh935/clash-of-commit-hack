@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Download, ShieldAlert, XCircle } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { LIVE } from '@/services/api/client';
 import { MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { downloadCSV, formatDateTime, formatINR } from '@/lib/format';
 import { AnomalyAlert } from '@/types';
@@ -25,6 +26,15 @@ export default function AnomaliesPage() {
   }, [anomalies]);
 
   const activeAlert = anomalies.find((a) => a.id === selected?.id) ?? anomalies[0] ?? null;
+
+  // Live ids are long UUIDs; the first part is enough to tell them apart.
+  const shortId = (id: string) => (LIVE ? `#${id.slice(0, 8)}` : id);
+  const moduleFor = (accountId: string) =>
+    accountId === 'acc_business_01'
+      ? '/business?tab=expenses'
+      : /teen|parent/.test(accountId)
+        ? '/family/parent'
+        : '/personal';
 
   const handleExportIncident = () => {
     downloadCSV(
@@ -107,7 +117,7 @@ export default function AnomaliesPage() {
                       activeAlert?.id === a.id ? 'bg-[#38D9FF]/10' : 'hover:bg-[var(--surface-2)]/60'
                     }`}
                   >
-                    <td className="py-2.5 pr-3 font-mono text-[11px]">{a.transactionId}</td>
+                    <td className="py-2.5 pr-3 font-mono text-[11px]" title={a.transactionId}>{shortId(a.transactionId)}</td>
                     <td className="py-2.5 pr-3">{a.userName}</td>
                     <td className="py-2.5 pr-3 font-medium">{a.merchant}</td>
                     <td className="py-2.5 pr-3 font-mono font-semibold">{formatINR(a.amountPaise)}</td>
@@ -120,7 +130,7 @@ export default function AnomaliesPage() {
                         {a.riskScore}/100
                       </span>
                     </td>
-                    <td className="py-2.5 pr-3 capitalize">{a.detectionType.replace('_', ' ')}</td>
+                    <td className="py-2.5 pr-3 capitalize">{a.detectionType.replaceAll('_', ' ')}</td>
                     <td className="py-2.5">
                       <StatusPill
                         variant={
@@ -138,13 +148,16 @@ export default function AnomaliesPage() {
                 ))}
               </tbody>
             </table>
+            {anomalies.length === 0 && (
+              <p className="py-4 text-xs text-[var(--text-muted)]">Nothing has been flagged.</p>
+            )}
           </div>
         </PanelCard>
 
         <PanelCard
           className="xl:col-span-5"
           title="Anomaly Investigation Detail"
-          subtitle={activeAlert ? `Inspecting ${activeAlert.transactionId}` : 'Select an alert'}
+          subtitle={activeAlert ? `Inspecting ${shortId(activeAlert.transactionId)}` : 'Select an alert'}
         >
           {activeAlert ? (
             <div className="space-y-3 text-xs">
@@ -223,7 +236,7 @@ export default function AnomaliesPage() {
                   <XCircle className="h-3.5 w-3.5" /> Dismiss
                 </button>
                 <button
-                  onClick={() => router.push(activeAlert.accountId === 'acc_business_01' ? '/business?tab=expenses' : '/personal')}
+                  onClick={() => router.push(moduleFor(activeAlert.accountId))}
                   className="py-1.5 rounded-lg bg-[#5378FF]/20 text-[#38D9FF] font-medium"
                 >
                   Open Module

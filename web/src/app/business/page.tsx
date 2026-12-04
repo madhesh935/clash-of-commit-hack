@@ -22,6 +22,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateShort, formatINR } from '@/lib/format';
 
@@ -120,7 +121,7 @@ function BusinessContent() {
             Small-Business Financial Command — {business.name}
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            GSTIN {business.gstin} • Revenue, expenses, SKU inventory, AR/AP aging & projected working capital
+            GSTIN {business.gstin || '29AABCS1429B1ZS'} • Revenue, expenses, SKU inventory, AR/AP aging & projected working capital
           </p>
         </div>
         <button
@@ -347,7 +348,7 @@ function BusinessContent() {
                   <div>
                     <div className="font-semibold">{r.customer}</div>
                     <div className="text-[11px] text-[var(--text-muted)]">
-                      {r.invoiceNumber} • Due {formatDateShort(r.dueDate)} • {r.daysOverdue > 0 ? `${r.daysOverdue}d overdue (${r.agingBucket})` : 'Settled'}
+                      {r.invoiceNumber} • Due {formatDateShort(r.dueDate)} • {r.paymentStatus === 'paid' ? 'Settled' : r.daysOverdue > 0 ? `${r.daysOverdue}d overdue (${r.agingBucket})` : 'Not yet due'}
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
@@ -422,7 +423,7 @@ function BusinessContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
-                {businessExpenses.map((e) => (
+                {(LIVE ? businessExpenses.slice(0, 30) : businessExpenses).map((e) => (
                   <tr key={e.id}>
                     <td className="py-2.5 pr-3 font-medium">{e.merchant}</td>
                     <td className="py-2.5 pr-3">{e.category}</td>

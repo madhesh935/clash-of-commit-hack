@@ -76,7 +76,7 @@ interface NewTransactionInput {
   isSimulated?: boolean;
 }
 
-interface FinNexusState {
+export interface FinNexusState {
   // Session & UI
   user: User;
   theme: 'dark' | 'light';
@@ -684,7 +684,7 @@ export const useFinNexusStore = create<FinNexusState>((set, get) => ({
     if (!allw) return;
     set((s) => ({
       accounts: s.accounts.map((a) => {
-        if (a.id === 'acc_family_01') return { ...a, balancePaise: Math.max(0, a.balancePaise - allw.monthlyAllowancePaise) };
+        if (a.id === 'acc_parent_01') return { ...a, balancePaise: Math.max(0, a.balancePaise - allw.monthlyAllowancePaise) };
         if (a.id === allw.accountId) return { ...a, balancePaise: a.balancePaise + allw.monthlyAllowancePaise };
         return a;
       }),
@@ -896,7 +896,7 @@ export const useFinNexusStore = create<FinNexusState>((set, get) => ({
     };
 
     if (scenario === 'success') {
-      pushStage('TRANSACTION_CREATED', 'Intent persisted to PostgreSQL event store before dispatch', false, 0);
+      pushStage('TRANSACTION_CREATED', 'Intent persisted to SQLite event store before dispatch', false, 0);
       pushStage('TRANSACTION_VALIDATED', 'Idempotency key & double-entry invariants passed', false, 350);
       pushStage('PAYMENT_INITIATED', 'Dispatched to settlement rail', false, 700);
       pushStage('TRANSACTION_COMPLETED', 'Ledger debited atomically; WebSocket seq broadcasted', false, 1100);

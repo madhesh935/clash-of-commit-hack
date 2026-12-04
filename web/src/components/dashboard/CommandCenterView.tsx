@@ -398,7 +398,7 @@ export function CommandCenterView() {
                 Business Operations Command Center
               </h1>
               <StatusPill variant="info" pulse>
-                GSTIN {business.gstin}
+                GSTIN {business.gstin || '29AABCS1429B1ZS'}
               </StatusPill>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">

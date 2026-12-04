@@ -118,7 +118,7 @@ export default function ChildFamilyPage() {
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {t.name.split(' ')[0]} ({t.age})
+                {t.name.split(' ')[0]}{t.age ? ` (${t.age})` : ''}
               </button>
             ))}
           </div>

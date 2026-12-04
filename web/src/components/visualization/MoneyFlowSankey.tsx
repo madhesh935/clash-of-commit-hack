@@ -94,7 +94,7 @@ export function MoneyFlowSankey({ transactions }: { transactions: Transaction[] 
     return transactions
       .filter((t) => {
         if (hoveredNode.id === 'acc_per') return t.accountId === 'acc_personal_01';
-        if (hoveredNode.id === 'acc_fam') return t.accountId.includes('family') || t.accountId.includes('teen');
+        if (hoveredNode.id === 'acc_fam') return t.accountId.includes('family') || t.accountId.includes('parent') || t.accountId.includes('teen');
         if (hoveredNode.id === 'acc_biz') return t.accountId === 'acc_business_01';
         if (key) return t.category.toLowerCase().includes(key) || t.merchant.toLowerCase().includes(key);
         return t.type === 'credit';
