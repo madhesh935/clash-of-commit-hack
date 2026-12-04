@@ -131,35 +131,115 @@ export default function ChildFamilyPage() {
   const [reqAmountRupees, setReqAmountRupees] = useState('650');
   const [reqReason, setReqReason] = useState('');
 
-  // Coach chat
+  // FinBuddy Chat
   const [coachInput, setCoachInput] = useState('');
   const [coachChat, setCoachChat] = useState<{ from: 'coach' | 'child'; text: string }[]>([
     {
       from: 'coach',
-      text: 'Awesome discipline! Keeping small impulse spends low protects your savings streak and literacy score.',
+      text: 'Hey champ! Answer quizzes & feed your Goal Rocket to unlock Level 5!',
     },
   ]);
 
   if (!selectedTeen) return null;
 
+  const activeBuddy = BUDDIES.find((b) => b.id === buddyId) ?? BUDDIES[0];
   const myApprovals = approvals.filter((a) => a.teenId === selectedTeen.id);
-  const myTransactions = transactions.filter((t) => t.accountId === selectedTeen.accountId).slice(0, 5);
-
-  const spentRupees = Math.round(selectedTeen.spentAmountPaise / 100);
-  const remainingRupees = Math.round(
-    Math.max(0, selectedTeen.monthlyAllowancePaise - selectedTeen.spentAmountPaise) / 100
-  );
-  const spendingChart = [
-    { label: 'Education & Books', amount: Math.round(spentRupees * 0.45) },
-    { label: 'Food & Hangouts', amount: Math.round(spentRupees * 0.35) },
-    { label: 'Sports & Hobbies', amount: Math.round(spentRupees * 0.2) },
-    { label: 'Remaining Budget', amount: remainingRupees },
-  ];
+  const myTxns = transactions.filter((t) => t.accountId === selectedTeen.accountId);
 
   const remainingAllowancePaise = Math.max(
     0,
     selectedTeen.monthlyAllowancePaise - selectedTeen.spentAmountPaise
   );
+
+  // Build vibrant kid-friendly expense slices derived from teen's live spent/allowance
+  const spentRupees = Math.max(100, Math.round(selectedTeen.spentAmountPaise / 100));
+  const savedBaseRupees = Math.round(remainingAllowancePaise / 100) + snackSkipBonus;
+  const snackRupees = Math.max(0, Math.round(spentRupees * 0.35) - snackSkipBonus);
+
+  const expenseSlices = [
+    { ...EXPENSE_STYLE[0], value: Math.round(spentRupees * 0.42) },
+    { ...EXPENSE_STYLE[1], value: snackRupees },
+    { ...EXPENSE_STYLE[2], value: Math.round(spentRupees * 0.23) },
+    { ...EXPENSE_STYLE[3], value: savedBaseRupees },
+  ];
+  const totalSliceRupees = Math.max(
+    1,
+    expenseSlices.reduce((s, item) => s + item.value, 0)
+  );
+  const focusedSlice = expenseSlices.find((s) => s.key === selectedExpKey) ?? expenseSlices[3];
+  const savePct = Math.round((savedBaseRupees / totalSliceRupees) * 100);
+
+  // Gamified Quiz + Quest XP math
+  const claimedQuests = claimedQuestsByTeen[selectedTeen.id] ?? [];
+  const teenQuizMap = quizAnswersByTeen[selectedTeen.id] ?? {};
+  const quizXp = KID_QUIZZES.reduce(
+    (sum, q) => (teenQuizMap[q.id] === q.correctIdx ? sum + q.rewardXp : sum),
+    0
+  );
+  const quizCorrectCount = KID_QUIZZES.filter((q) => teenQuizMap[q.id] === q.correctIdx).length;
+
+  const quests = [
+    {
+      id: 'daily_shield',
+      title: 'Cap Shield Active',
+      xp: 60,
+      eligible: selectedTeen.spentAmountPaise <= selectedTeen.monthlyAllowancePaise,
+      hint: `${formatINR(remainingAllowancePaise)} pocket coins safe`,
+    },
+    {
+      id: 'save_star',
+      title: '25% Piggy Saver',
+      xp: 100,
+      eligible: remainingAllowancePaise >= selectedTeen.monthlyAllowancePaise * 0.25,
+      hint: `Currently saving ${savePct}% of budget`,
+    },
+    {
+      id: 'ask_pro',
+      title: 'Smart Asker Badge',
+      xp: 80,
+      eligible: myApprovals.length > 0,
+      hint: 'Send a clear purchase note to parents',
+    },
+  ];
+
+  const questXp = quests.reduce((sum, q) => (claimedQuests.includes(q.id) ? sum + q.xp : sum), 0);
+  const badgeList = ['Savings Champion', 'Budget Master', 'Smart Spender', 'Goal Achiever'];
+  const earnedBadges = badgeList.filter((b) => selectedTeen.badges?.includes(b));
+  const totalXp =
+    (selectedTeen.streakDays ?? 14) * 25 +
+    (selectedTeen.literacyScore ?? 80) * 6 +
+    earnedBadges.length * 100 +
+    questXp +
+    quizXp;
+
+  const levelNum = Math.min(LEVEL_TITLES.length, Math.floor(totalXp / 500) + 1);
+  const rankName = LEVEL_TITLES[levelNum - 1] ?? 'Money Legend';
+  const levelPct = Math.min(100, Math.round(((totalXp % 500) / 500) * 100));
+
+  const goalTarget = goalChoice === 'Headphones' ? 2500 : goalChoice === 'Bicycle' ? 8000 : 4000;
+  const jarCoins = (jarSavedByTeen[selectedTeen.id] ?? Math.round((selectedTeen.streakDays ?? 10) * 120)) + snackSkipBonus;
+  const rocketPct = Math.min(100, Math.round((jarCoins / goalTarget) * 100));
+
+  const siblingsRanked = [...teens]
+    .map((t) => {
+      const tQuiz = KID_QUIZZES.reduce(
+        (s, q) => ((quizAnswersByTeen[t.id] ?? {})[q.id] === q.correctIdx ? s + q.rewardXp : s),
+        0
+      );
+      const tQuest = (claimedQuestsByTeen[t.id] ?? []).length * 80;
+      const xp =
+        (t.streakDays ?? 14) * 25 +
+        (t.literacyScore ?? 80) * 6 +
+        (t.badges?.length ?? 0) * 100 +
+        tQuest +
+        tQuiz;
+      return { ...t, xp };
+    })
+    .sort((a, b) => b.xp - a.xp);
+  const topSiblingXp = Math.max(1, siblingsRanked[0]?.xp ?? 1);
+
+  const currentQuiz = KID_QUIZZES[quizIndex % KID_QUIZZES.length];
+  const currentPick = teenQuizMap[currentQuiz.id];
 
   const handleRequestSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,63 +256,135 @@ export default function ChildFamilyPage() {
     setReqReason('');
   };
 
-  const handleCoachAsk = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!coachInput.trim()) return;
-    const q = coachInput.trim();
-    const reply = `Hey ${selectedTeen.name.split(' ')[0]}! You have ${formatINR(
+  const askBuddy = (promptText: string) => {
+    const q = promptText.trim();
+    if (!q) return;
+    const lower = q.toLowerCase();
+    let reply = `${activeBuddy.symbol} Awesome question! You have ${formatINR(
       selectedTeen.availableBalancePaise
-    )} available and a ${selectedTeen.streakDays ?? 14}-day smart spending streak. Saving 20% of your monthly allowance adds ${formatINR(
-      Math.round(selectedTeen.monthlyAllowancePaise * 0.2)
-    )} toward your personal goals.`;
+    )} pocket coins and ${totalXp} ⭐ Stars at Level ${levelNum}!`;
+
+    if (lower.includes('bicycle') || lower.includes('goal') || lower.includes('fast')) {
+      const needed = Math.max(0, goalTarget - jarCoins);
+      reply = `${activeBuddy.symbol} Your ${goalChoice} is ${rocketPct}% funded! Saving ₹250/week gets the remaining ₹${needed.toLocaleString('en-IN')} in ~${Math.max(1, Math.ceil(needed / 250))} weeks.`;
+    } else if (lower.includes('snack') || lower.includes('spend')) {
+      reply = `${activeBuddy.symbol} Snacks took ₹${snackRupees.toLocaleString('en-IN')} while you saved ${savePct}%! Try tapping +Save Snack in the Explorer to watch your Goal Rocket jump.`;
+    } else if (lower.includes('star') || lower.includes('level') || lower.includes('xp')) {
+      reply = `${activeBuddy.symbol} Beat the Money Arcade Quiz (+75-90 ⭐ each), claim daily missions, and keep your ${selectedTeen.streakDays ?? 14}-day streak alive!`;
+    }
     setCoachChat((prev) => [...prev, { from: 'child', text: q }, { from: 'coach', text: reply }]);
-    setCoachInput('');
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header + Child Profile Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-              Child & Teen Financial Hub
-            </h1>
-            <StatusPill variant="info">
-              <Sparkles className="h-3 w-3" /> {selectedTeen.name}
-            </StatusPill>
+    <div className="space-y-3">
+      {/* Playful Arcade Header & Character Selector */}
+      <div className="rounded-2xl glass-panel border border-[#38D9FF]/30 bg-gradient-to-r from-[#5378FF]/15 via-transparent to-[#9B7CFF]/15 p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="relative h-12 w-12 rounded-2xl bg-gradient-to-br from-[#38D9FF] via-[#5378FF] to-[#9B7CFF] flex items-center justify-center text-2xl shadow-lg">
+              <span>{activeBuddy.symbol}</span>
+              <span className="absolute -bottom-1 -right-1 rounded-md bg-[#FFB547] text-[#080B12] text-[10px] font-extrabold px-1.5 py-0.5">
+                L{levelNum}
+              </span>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight">FinQuest Playground</h1>
+                <StatusPill variant="violet">{rankName}</StatusPill>
+              </div>
+              <div className="flex items-center gap-2 mt-1">
+                <div className="w-40 sm:w-56 h-2.5 rounded-full bg-[var(--bg-primary)] overflow-hidden border border-[var(--border-subtle)]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#24D6A1] via-[#38D9FF] to-[#9B7CFF] transition-all duration-300"
+                    style={{ width: `${levelPct}%` }}
+                  />
+                </div>
+                <span className="font-mono text-[11px] font-bold text-[#FFB547] inline-flex items-center gap-1">
+                  <Star className="h-3 w-3 fill-[#FFB547]" /> {totalXp} Stars
+                </span>
+              </div>
+            </div>
           </div>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Pocket money, purchase requests, spending streaks, badges & supportive money coach
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Avatar Buddy Picker */}
+            <div className="flex items-center gap-1 p-1 rounded-xl surface-elevated border border-[var(--border-subtle)]">
+              {BUDDIES.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setBuddyId(b.id)}
+                  title={`Play as ${b.label}`}
+                  className={`h-7 w-7 rounded-lg text-sm flex items-center justify-center transition-transform ${
+                    buddyId === b.id ? 'bg-[#5378FF] scale-105' : 'opacity-65 hover:opacity-100'
+                  }`}
+                >
+                  {b.symbol}
+                </button>
+              ))}
+            </div>
+
+            {/* Child Player Switcher */}
+            <div className="flex items-center gap-1 p-1 rounded-xl surface-elevated border border-[var(--border-subtle)]">
+              {teens.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setSelectedTeenId(t.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                    selectedTeen.id === t.id
+                      ? 'bg-[#38D9FF] text-[#080B12]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {t.name.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+
+            <Link
+              href="/family/parent"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg surface-elevated text-xs font-medium text-[#9B7CFF]"
+            >
+              <Lock className="h-3.5 w-3.5" /> Grown-ups
+            </Link>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-xl surface-elevated border border-[var(--border-subtle)]">
-            {teens.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setSelectedTeenId(t.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  selectedTeen.id === t.id
-                    ? 'bg-[#38D9FF] text-[#080B12]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {t.name.split(' ')[0]}{t.age ? ` (${t.age})` : ''}
-              </button>
-            ))}
+        {/* 4 Playful Game Bar Counters */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <div className="rounded-xl surface-elevated px-3 py-2 flex items-center justify-between border border-[#38D9FF]/25">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">My Piggy Bank</div>
+              <div className="text-base font-bold font-mono text-[#38D9FF]">
+                <AnimatedINR paise={selectedTeen.availableBalancePaise} />
+              </div>
+            </div>
+            <Coins className="h-5 w-5 text-[#38D9FF]" />
           </div>
-          <Link
-            href="/family/parent"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-elevated text-xs font-medium text-[#9B7CFF] hover:border-[#9B7CFF]/40"
-          >
-            <Lock className="h-3.5 w-3.5" /> Parent Portal
-          </Link>
+          <div className="rounded-xl surface-elevated px-3 py-2 flex items-center justify-between border border-[#FFB547]/25">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Win Streak</div>
+              <div className="text-base font-bold font-mono text-[#FFB547]">{selectedTeen.streakDays ?? 14} Days 🔥</div>
+            </div>
+            <Flame className="h-5 w-5 text-[#FFB547]" />
+          </div>
+          <div className="rounded-xl surface-elevated px-3 py-2 flex items-center justify-between border border-[#24D6A1]/25">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Quiz Score</div>
+              <div className="text-base font-bold font-mono text-[#24D6A1]">{quizCorrectCount} / {KID_QUIZZES.length} Won</div>
+            </div>
+            <Gamepad2 className="h-5 w-5 text-[#24D6A1]" />
+          </div>
+          <div className="rounded-xl surface-elevated px-3 py-2 flex items-center justify-between border border-[#9B7CFF]/25">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Saving Power</div>
+              <div className="text-base font-bold font-mono text-[#9B7CFF]">{savePct}% Kept</div>
+            </div>
+            <Trophy className="h-5 w-5 text-[#9B7CFF]" />
+          </div>
         </div>
       </div>
 
-      {/* Frozen Wallet Alert */}
       {selectedTeen.isFrozen && (
         <div className="rounded-xl bg-[#FF5B70]/15 border border-[#FF5B70]/40 p-4 flex items-center gap-3 text-xs">
           <Lock className="h-5 w-5 text-[#FF5B70] shrink-0" />
