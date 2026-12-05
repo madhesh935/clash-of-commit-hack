@@ -815,96 +815,138 @@ export default function AgentsObservatoryPage() {
                 {/* Trigger Event & Latest Findings */}
                 <div className="rounded-xl surface-elevated p-3.5 space-y-2.5 border border-[var(--border-subtle)]">
                   <div>
-                    <span className="text-[var(--text-muted)] block">Success</span>
-                    <span className="font-mono font-semibold text-[#24D6A1]">{ag.successfulExecutions}</span>
+                    <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">
+                      Latest Trigger
+                    </div>
+                    <p className="text-[11.5px] text-[#38D9FF] mt-0.5">
+                      {formatTriggerEvent(selectedAgent.lastInputEvent)}
+                    </p>
                   </div>
-                  <div>
-                    <span className="text-[var(--text-muted)] block">Avg Latency</span>
-                    <span className="font-mono font-semibold">{ag.avgExecutionMs} ms</span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--text-muted)] block">Confidence</span>
-                    <span className="font-mono font-semibold text-[#38D9FF]">{ag.confidencePct}%</span>
-                  </div>
+
+                  {formatOutcomeDetails(selectedAgent.lastOutput).length > 0 && (
+                    <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">
+                        Evaluated Result
+                      </div>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {formatOutcomeDetails(selectedAgent.lastOutput).map((item) => (
+                          <div
+                            key={item.label}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-primary)]/60 px-2.5 py-1.5"
+                          >
+                            <span className="text-[11px] text-[var(--text-muted)]">{item.label}</span>
+                            <span className="text-[11px] font-semibold text-[#24D6A1] text-right">{item.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </button>
-            );
-          })}
-        </div>
 
-        {/* Selected Agent Side Panel */}
-        {selectedAgent && (
-          <PanelCard
-            className="xl:col-span-4"
-            title={selectedAgent.agentName}
-            subtitle="Execution Trace & Telemetry"
-            action={
-              <button onClick={() => setSelectedId(null)} className="p-1 text-[var(--text-muted)]">
-                <X className="h-4 w-4" />
-              </button>
-            }
-          >
-            <div className="space-y-3 text-xs">
-              <div className="rounded-xl surface-elevated p-3 space-y-1">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Input Event</div>
-                <div className="font-mono text-[11px] text-[#38D9FF]">{selectedAgent.lastInputEvent}</div>
-              </div>
-
-              <div className="rounded-xl surface-elevated p-3 space-y-1.5">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Processing Steps</div>
-                {selectedAgent.processingSteps.map((step, i) => (
-                  <div key={i} className="flex items-center gap-2 text-[11px]">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#24D6A1] shrink-0" />
-                    <span>{step}</span>
+                {/* Human-Readable Rule Checks */}
+                {selectedAgent.processingSteps.length > 0 && (
+                  <div className="rounded-xl surface-elevated p-3.5 space-y-2 border border-[var(--border-subtle)]">
+                    <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">
+                      Decision Checks Performed
+                    </div>
+                    {selectedAgent.processingSteps.map((step, i) => (
+                      <div key={i} className="flex items-start gap-2 text-[11px] text-[var(--text-secondary)]">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#24D6A1] shrink-0 mt-0.5" />
+                        <span>{formatWorkflowStep(step)}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
+
+                {selectedAgent.generatedInsights.length > 0 && (
+                  <div className="rounded-xl surface-elevated p-3.5 space-y-1.5 border border-[var(--border-subtle)]">
+                    <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold flex items-center gap-1">
+                      <Sparkles className="h-3 w-3 text-[#9B7CFF]" /> Key Insights
+                    </div>
+                    {selectedAgent.generatedInsights.map((ins, i) => (
+                      <p key={i} className="text-[11.5px] text-[var(--text-primary)] leading-relaxed">{ins}</p>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="rounded-xl surface-elevated p-3 space-y-1">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Structured Output</div>
-                <pre className="font-mono text-[10px] text-[#24D6A1] whitespace-pre-wrap break-all">
-                  {selectedAgent.lastOutput}
-                </pre>
-              </div>
-
-              <div className="rounded-xl surface-elevated p-3 space-y-1">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 text-[#9B7CFF]" /> Generated Insights
-                </div>
-                {selectedAgent.generatedInsights.map((ins, i) => (
-                  <p key={i} className="text-[11px] text-[var(--text-secondary)]">• {ins}</p>
-                ))}
-              </div>
-
-              <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
-                <span>Last Run: {selectedAgent.lastExecution ? formatDateTime(selectedAgent.lastExecution) : 'Never'}</span>
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex justify-between text-[11px] text-[var(--text-muted)]">
+                <span>Last Run: {selectedAgent.lastExecution ? formatDateTime(selectedAgent.lastExecution) : 'Standby'}</span>
                 <span>Errors: {selectedAgent.failureCount}</span>
               </div>
             </div>
-          </PanelCard>
-        )}
-      </div>
+          ) : (
+            <div className="flex-1 flex flex-col justify-between space-y-3 text-xs">
+              <div className="flex-1 space-y-2.5 overflow-y-auto pr-1 max-h-[540px]">
+                {orderedAgents.map((ag) => {
+                  const meta = DEFAULT_AGENTS[ag.agentId];
+                  if (!meta) return null;
+                  const highlights = formatOutcomeDetails(ag.lastOutput);
+                  return (
+                    <button
+                      key={ag.id}
+                      type="button"
+                      onClick={() => setSelectedAgentId(ag.agentId)}
+                      className="w-full text-left rounded-xl p-3.5 space-y-2 border surface-elevated border-[var(--border-subtle)] hover:border-[#38D9FF]/45 transition-colors border-l-4"
+                      style={{ borderLeftColor: meta.color }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-semibold text-[12.5px] text-[var(--text-primary)]">
+                            {meta.name}
+                          </div>
+                          <div className="text-[10.5px] text-[var(--text-muted)]">{meta.stageLabel} • {meta.role}</div>
+                        </div>
+                        <StatusPill
+                          variant={
+                            ag.status === 'failed'
+                              ? 'danger'
+                              : ag.status === 'completed'
+                                ? 'success'
+                                : ag.status === 'waiting'
+                                  ? 'warning'
+                                  : 'info'
+                          }
+                        >
+                          {ag.status}
+                        </StatusPill>
+                      </div>
 
-      {/* Activity Timeline */}
-      <PanelCard
-        title="Agent Activity Timeline"
-        subtitle="Chronological execution stream across ingestion, anomaly detection, forecasting & recovery"
-        action={<Activity className="h-4 w-4 text-[#38D9FF]" />}
-      >
-        <div className="space-y-2">
-          {agents.slice(0, 6).map((ag) => (
-            <div key={ag.id} className="rounded-xl surface-elevated px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2.5">
-                <StatusPill variant="neutral">Simulated</StatusPill>
-                <span className="font-semibold text-[#38D9FF]">{ag.agentName}</span>
-                <span className="text-[var(--text-secondary)]">{ag.currentTask}</span>
+                      <p className="text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
+                        {buildDetailedNarrative(ag, meta)}
+                      </p>
+
+                      {highlights.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {highlights.slice(0, 3).map((h) => (
+                            <span
+                              key={h.label}
+                              className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-primary)]/75 px-2 py-0.5 text-[10px]"
+                            >
+                              <span className="text-[var(--text-muted)]">{h.label}:</span>
+                              <span className="font-medium text-[#24D6A1]">{h.value}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]/60">
+                        <span>{ag.successfulExecutions} runs • {ag.confidencePct}% confidence</span>
+                        <span className="text-[#38D9FF]">Open full breakdown →</span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">{ag.lastExecution ? formatDateTime(ag.lastExecution) : 'Idle'}</span>
+
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                <span>{orderedAgents.length} agents shown</span>
+                <span>Click any box to inspect</span>
+              </div>
             </div>
-          ))}
-        </div>
-      </PanelCard>
+          )}
+        </PanelCard>
+      </div>
     </div>
   );
 }
-
