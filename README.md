@@ -27,3 +27,32 @@ A unified **personal, family, and small-business financial operating system** ba
 
 ### Prerequisites
 
+- **Python 3.12+**
+- **Node.js 20+** and **npm**
+
+### 1. Start the FastAPI Backend (`core/`)
+
+Run from the repository root (`clash-of-commit-hack`):
+
+```sh
+pip install -r core/requirements.txt
+python -m uvicorn core.main:app --port 8000
+```
+
+- Interactive Swagger docs: `http://localhost:8000/docs`
+- Health check: `http://localhost:8000/health`
+
+#### Backend Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `FINNEXUS_DB` | `core/finnexus.db` | Local SQLite database path (seeded automatically on first start) |
+| `FINNEXUS_CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed frontend origins |
+| `FINNEXUS_SECRET` | Sandbox secret | Signing key for JWT auth tokens |
+| `GEMINI_API_KEY` | *(optional)* | Enables Gemini responses in `family/llm.py` (falls back to deterministic rules when unset) |
+
+### 2. Start the Next.js Frontend (`web/`)
+
+Configure `web/.env.local` to point at the running backend:
+
+```env
