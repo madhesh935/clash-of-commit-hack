@@ -56,3 +56,32 @@ python -m uvicorn core.main:app --port 8000
 Configure `web/.env.local` to point at the running backend:
 
 ```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+NEXT_PUBLIC_USE_LIVE_API=true
+```
+
+Install dependencies and launch the dev server:
+
+```sh
+cd web
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+## Verification & Tests
+
+Run backend unit & API tests from the repository root:
+
+```sh
+python -m pytest core/tests
+```
+
+Run frontend linting and TypeScript verification inside `web/`:
+
+```sh
+cd web
+npm run lint
+npx tsc --noEmit
+```
