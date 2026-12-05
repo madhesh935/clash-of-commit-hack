@@ -28,6 +28,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)  # snapshots carry up to 1
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
+    allow_origin_regex=config.CORS_ORIGIN_REGEX,
     allow_methods=["GET", "POST", "PUT"],  # all the API uses
     allow_headers=["Authorization", "Content-Type"],
 )

@@ -77,3 +77,29 @@ def test_live_events_are_pushed_without_waiting_for_the_fallback_check(client, l
         append_event({"type": "insight.created", "account_id": "acc_personal_01"})
         assert socket.receive_json()["type"] == "insight.created"
         assert time.monotonic() - started < 5
+
+
+def test_cors_origins_forgive_spaces_quotes_and_a_trailing_slash():
+    raw = ' https://app.vercel.app/ , "http://localhost:3000",, '
+    assert config._origins(raw) == ["https://app.vercel.app", "http://localhost:3000"]
+
+
+def test_an_origin_pattern_admits_every_deployment_address():
+    from fastapi import FastAPI
+    from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.testclient import TestClient
+
+    pattern = r"https://my-app(-[a-z0-9-]+)?\.vercel\.app"
+    app = FastAPI()
+    app.add_middleware(CORSMiddleware, allow_origins=[], allow_origin_regex=pattern,
+                       allow_methods=["POST"], allow_headers=["Content-Type"])
+
+    def preflight(origin):
+        return TestClient(app).options("/x", headers={
+            "Origin": origin, "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type"}).status_code
+
+    assert preflight("https://my-app.vercel.app") == 200
+    assert preflight("https://my-app-j5gayhmr7-team-projects.vercel.app") == 200
+    assert preflight("https://evil.example") == 400
+    assert preflight("https://my-app.vercel.app.evil.example") == 400

@@ -33,7 +33,19 @@ def _signing_secret() -> str:
 
 SECRET = _signing_secret()
 
-CORS_ORIGINS = os.environ.get("FINNEXUS_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+
+def _origins(raw: str) -> list[str]:
+    """Comma-separated origins. Forgives spaces, quotes and a trailing slash,
+    which browsers never send and which would otherwise silently block CORS."""
+    return [o.strip().strip("\"'").rstrip("/") for o in raw.split(",") if o.strip().strip("\"'")]
+
+
+CORS_ORIGINS = _origins(
+    os.environ.get("FINNEXUS_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+)
+# Optional regular expression for hosts that give every deployment its own address,
+# e.g. Vercel: https://my-app(-[a-z0-9-]+)?\.vercel\.app
+CORS_ORIGIN_REGEX = os.environ.get("FINNEXUS_CORS_ORIGIN_REGEX", "").strip() or None
 
 EXT_WORLD = "ext_world"
 

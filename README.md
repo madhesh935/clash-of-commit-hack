@@ -54,6 +54,7 @@ python -m uvicorn core.main:app --port 8000
 |---|---|---|
 | `FINNEXUS_DB` | `core/finnexus.db` | Local SQLite database path (seeded automatically on first start) |
 | `FINNEXUS_CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed frontend origins |
+| `FINNEXUS_CORS_ORIGIN_REGEX` | *(none)* | Optional pattern for hosts that give each deployment its own address (Vercel previews) |
 | `FINNEXUS_SECRET` | Random, saved in git-ignored `core/.secret` | Signing key for auth tokens. Set it on any shared deployment |
 | `GEMINI_API_KEY` | *(optional)* | Enables Gemini responses in `family/llm.py` (falls back to deterministic rules when unset) |
 
