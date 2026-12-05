@@ -21,6 +21,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateShort, formatINR } from '@/lib/format';
 
@@ -41,7 +42,9 @@ function BusinessContent() {
     updateInventoryStock,
     collectReceivable,
     payPayable,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ business: s.business, sales: s.sales, inventory: s.inventory, receivables: s.receivables, payables: s.payables, addInventoryItem: s.addInventoryItem, updateInventoryStock: s.updateInventoryStock, collectReceivable: s.collectReceivable, payPayable: s.payPayable }))
+  );
 
   const [newSkuName, setNewSkuName] = useState('');
   const [newSkuCode, setNewSkuCode] = useState('');
@@ -273,10 +276,10 @@ function BusinessContent() {
         >
           {showAddProduct && (
             <form onSubmit={handleAddProduct} className="mb-4 p-3.5 rounded-xl surface-elevated grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
-              <input placeholder="Product name" value={newSkuName} onChange={(e) => setNewSkuName(e.target.value)} className="sm:col-span-2 rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
-              <input placeholder="SKU code" value={newSkuCode} onChange={(e) => setNewSkuCode(e.target.value)} className="rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
-              <input type="number" placeholder="Stock" value={newSkuStock} onChange={(e) => setNewSkuStock(e.target.value)} className="rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
-              <input type="number" placeholder="Unit cost ₹" value={newSkuCost} onChange={(e) => setNewSkuCost(e.target.value)} className="rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
+              <input aria-label="Product name" placeholder="Product name" value={newSkuName} onChange={(e) => setNewSkuName(e.target.value)} className="sm:col-span-2 rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
+              <input aria-label="SKU code" placeholder="SKU code" value={newSkuCode} onChange={(e) => setNewSkuCode(e.target.value)} className="rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
+              <input type="number" aria-label="Stock" placeholder="Stock" value={newSkuStock} onChange={(e) => setNewSkuStock(e.target.value)} className="rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
+              <input type="number" aria-label="Unit cost in rupees" placeholder="Unit cost ₹" value={newSkuCost} onChange={(e) => setNewSkuCost(e.target.value)} className="rounded-lg bg-[var(--bg-primary)] px-3 py-2" />
               <button type="submit" className="rounded-lg bg-[#24D6A1] text-[#080B12] font-semibold px-3 py-2">
                 Save SKU
               </button>

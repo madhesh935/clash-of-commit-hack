@@ -4,11 +4,14 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Lock, ShieldCheck, Sparkles, Unlock, Users } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
 
 export default function FamilyGatewayPage() {
-  const { family, approvals, parentUnlocked } = useFinNexusStore();
+  const { family, approvals, parentUnlocked } = useFinNexusStore(
+    useShallow((s) => ({ family: s.family, approvals: s.approvals, parentUnlocked: s.parentUnlocked }))
+  );
   const pendingCount = approvals.filter((a) => a.status === 'pending').length;
 
   return (

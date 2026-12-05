@@ -17,6 +17,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { AnimatedINR, MetricKpiCard, PanelCard } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
 import { calculateSipProjection } from '@/services/analytics/monteCarlo';
@@ -30,7 +31,9 @@ function WealthContent() {
   const setActiveTab = (tab: string) =>
     router.replace(tab === 'overview' ? '/wealth' : `/wealth?tab=${tab}`, { scroll: false });
 
-  const { investments, loans, accounts } = useFinNexusStore();
+  const { investments, loans, accounts } = useFinNexusStore(
+    useShallow((s) => ({ investments: s.investments, loans: s.loans, accounts: s.accounts }))
+  );
 
   const [sipMonthlyRupees, setSipMonthlyRupees] = useState(30000);
   const [sipYears, setSipYears] = useState(12);
@@ -184,7 +187,7 @@ function WealthContent() {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="sm:col-span-7 space-y-1.5 max-h-56 overflow-y-auto pr-1">
+              <div tabIndex={0} aria-label="Holdings list" className="sm:col-span-7 space-y-1.5 max-h-56 overflow-y-auto pr-1">
                 {investments.map((inv, idx) => (
                   <div key={inv.id} className="rounded-lg surface-elevated px-3 py-2 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 min-w-0">
@@ -386,16 +389,16 @@ function WealthContent() {
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[var(--text-muted)] mb-1">Income (₹/mo)</label>
-                  <input type="number" value={eligIncomeRupees} onChange={(e) => setEligIncomeRupees(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
+                  <label htmlFor="wealth-income-mo" className="block text-[var(--text-muted)] mb-1">Income (₹/mo)</label>
+                  <input id="wealth-income-mo" type="number" value={eligIncomeRupees} onChange={(e) => setEligIncomeRupees(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-muted)] mb-1">EMIs (₹/mo)</label>
-                  <input type="number" value={eligExistingEmiRupees} onChange={(e) => setEligExistingEmiRupees(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
+                  <label htmlFor="wealth-emis-mo" className="block text-[var(--text-muted)] mb-1">EMIs (₹/mo)</label>
+                  <input id="wealth-emis-mo" type="number" value={eligExistingEmiRupees} onChange={(e) => setEligExistingEmiRupees(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-muted)] mb-1">Tenure (Yrs)</label>
-                  <input type="number" value={eligTenureYears} onChange={(e) => setEligTenureYears(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
+                  <label htmlFor="wealth-tenure-yrs" className="block text-[var(--text-muted)] mb-1">Tenure (Yrs)</label>
+                  <input id="wealth-tenure-yrs" type="number" value={eligTenureYears} onChange={(e) => setEligTenureYears(Number(e.target.value))} className="w-full rounded-lg surface-elevated px-2.5 py-1.5" />
                 </div>
               </div>
 

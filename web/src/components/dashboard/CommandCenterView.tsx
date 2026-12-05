@@ -32,6 +32,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateShort, formatINR } from '@/lib/format';
 import { MoneyFlowSankey } from '@/components/visualization/MoneyFlowSankey';
@@ -61,7 +62,9 @@ export function CommandCenterView() {
     collectReceivable,
     payPayable,
     updateInventoryStock,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ accounts: s.accounts, investments: s.investments, loans: s.loans, transactions: s.transactions, budgets: s.budgets, family: s.family, allowances: s.allowances, approvals: s.approvals, business: s.business, inventory: s.inventory, receivables: s.receivables, payables: s.payables, anomalies: s.anomalies, agents: s.agents, activeContext: s.activeContext, activeAccountId: s.activeAccountId, setAddTxnModalOpen: s.setAddTxnModalOpen, setAddBudgetModalOpen: s.setAddBudgetModalOpen, collectReceivable: s.collectReceivable, payPayable: s.payPayable, updateInventoryStock: s.updateInventoryStock }))
+  );
 
   const filteredAccounts = useMemo(() => {
     if (activeAccountId !== 'all') {

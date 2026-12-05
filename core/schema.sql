@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS events (
     payload                 TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(payload))
 );
 CREATE INDEX IF NOT EXISTS events_type_idx ON events (type, account_id);
+-- 30-day flows and date-range reads filter on time
+CREATE INDEX IF NOT EXISTS events_occurred_idx ON events (occurred_at);
 CREATE INDEX IF NOT EXISTS events_request_idx
     ON events (json_extract(payload, '$.request_event_id'));
 
@@ -76,5 +78,7 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
     amount_paise     INTEGER NOT NULL CHECK (typeof(amount_paise) = 'integer'),
     UNIQUE (request_event_id, account_id)
 );
-CREATE INDEX IF NOT EXISTS ledger_account_idx ON ledger_entries (account_id);
+-- Covering index: balances are summed from the index alone, without reading rows.
+DROP INDEX IF EXISTS ledger_account_idx;
+CREATE INDEX IF NOT EXISTS ledger_account_amount_idx ON ledger_entries (account_id, amount_paise);
 CREATE INDEX IF NOT EXISTS ledger_event_idx ON ledger_entries (event_seq);

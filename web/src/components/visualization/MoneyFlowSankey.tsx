@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import * as d3 from 'd3';
+import { group, linkHorizontal, sum } from 'd3';
 import { formatINR } from '@/lib/format';
 import { Transaction } from '@/types';
 
@@ -65,11 +65,11 @@ export function MoneyFlowSankey({ transactions }: { transactions: Transaction[] 
     const colX = [24, 200, 390, 585, 745];
 
     // Group by column and lay out vertically using d3 scale
-    const byCol = d3.group(rawNodes, (d: SankeyNodeDef) => d.col);
+    const byCol = group(rawNodes, (d: SankeyNodeDef) => d.col);
     const positioned = new Map<string, SankeyNodeDef & { x: number; y: number; h: number }>();
 
     byCol.forEach((colNodes: SankeyNodeDef[], col: number) => {
-      const total = d3.sum(colNodes, (n: SankeyNodeDef) => n.amountPaise) || 1;
+      const total = sum(colNodes, (n: SankeyNodeDef) => n.amountPaise) || 1;
       const usableH = height - 48 - (colNodes.length - 1) * 18;
       let cursorY = 24;
       colNodes.forEach((n) => {
@@ -102,12 +102,12 @@ export function MoneyFlowSankey({ transactions }: { transactions: Transaction[] 
       .slice(0, 3);
   }, [hoveredNode, transactions]);
 
-  const linkGenerator = d3.linkHorizontal();
+  const linkGenerator = linkHorizontal();
 
   return (
     <div className="relative">
       <div className="w-full overflow-x-auto">
-        <svg viewBox="0 0 880 320" className="w-full min-w-[640px] h-[270px] sm:h-[310px]">
+        <svg role="img" aria-label="Money flow from income through accounts to expenses, savings and investments" viewBox="0 0 880 320" className="w-full min-w-[640px] h-[270px] sm:h-[310px]">
           {/* Column Headers */}
           {['1. Income', '2. Accounts', '3. Expenses', '4. Savings', '5. Investments'].map((lbl, i) => (
             <text

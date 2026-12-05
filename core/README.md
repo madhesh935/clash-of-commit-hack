@@ -20,7 +20,7 @@ and finishes any interrupted payment. API docs: <http://localhost:8000/docs>.
 |---|---|
 | `FINNEXUS_DB` | `core/finnexus.db` (created on first start) |
 | `FINNEXUS_CORS_ORIGINS` | `http://localhost:3000` (comma separated) |
-| `FINNEXUS_SECRET` | a fixed sandbox value, so tokens survive restarts |
+| `FINNEXUS_SECRET` | a random value saved in the git-ignored `core/.secret`, so tokens survive restarts. Set it on any shared deployment |
 
 Run **one** server process: the failure-injection switch lives in memory.
 Keep the database file on a local disk that survives restarts, not a network or

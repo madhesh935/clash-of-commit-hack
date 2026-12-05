@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import * as d3 from 'd3';
+import { scaleLinear } from 'd3';
 import { formatINR } from '@/lib/format';
 
 export function SpendingHeatmapD3() {
@@ -30,8 +30,7 @@ export function SpendingHeatmapD3() {
 
   const colorScale = useMemo(
     () =>
-      d3
-        .scaleLinear()
+      scaleLinear<string>()
         .domain([30000, 180000, 350000])
         .range(['#1B2333', '#5378FF', '#38D9FF']),
     []
@@ -40,7 +39,7 @@ export function SpendingHeatmapD3() {
   return (
     <div>
       <div className="overflow-x-auto">
-        <svg viewBox="0 0 420 185" className="w-full max-w-md h-44">
+        <svg role="img" aria-label="Spending heatmap by day of week and time of day" viewBox="0 0 420 185" className="w-full max-w-md h-44">
           {['Morning', 'Afternoon', 'Evening', 'Night'].map((slot, c) => (
             <text key={slot} x={72 + c * 82} y={14} fill="#64748B" fontSize="10" fontWeight="600">
               {slot}

@@ -14,6 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
 import { runDeterministicMonteCarlo } from '@/services/analytics/monteCarlo';
@@ -32,7 +33,9 @@ interface SavedSnapshot {
 }
 
 export default function ForecastingPage() {
-  const { accounts, saveSimulation } = useFinNexusStore();
+  const { accounts, saveSimulation } = useFinNexusStore(
+    useShallow((s) => ({ accounts: s.accounts, saveSimulation: s.saveSimulation }))
+  );
 
   const [accountId, setAccountId] = useState('acc_business_01');
   const [horizonDays, setHorizonDays] = useState(60);
@@ -167,6 +170,7 @@ export default function ForecastingPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Account to forecast"
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
             className="rounded-lg surface-elevated px-3 py-1.5 text-xs font-medium"
@@ -361,6 +365,7 @@ export default function ForecastingPage() {
             {/* Pinned Save Bar */}
             <div className="pt-3 mt-2 border-t border-[var(--border-subtle)] flex gap-2">
               <input
+                aria-label="Scenario name"
                 value={scenarioName}
                 onChange={(e) => setScenarioName(e.target.value)}
                 placeholder="Scenario name..."

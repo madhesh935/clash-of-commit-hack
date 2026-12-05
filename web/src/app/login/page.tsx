@@ -6,12 +6,15 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { ArrowRight, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { LIVE } from '@/services/api/client';
 import { signIn } from '@/services/live/sync';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { updateUserProfile, pushToast } = useFinNexusStore();
+  const { updateUserProfile, pushToast } = useFinNexusStore(
+    useShallow((s) => ({ updateUserProfile: s.updateUserProfile, pushToast: s.pushToast }))
+  );
   const [email, setEmail] = useState('arjun.sharma@finnexus.in');
   const [password, setPassword] = useState('FinNexus@2026');
   const [remember, setRemember] = useState(true);
@@ -66,7 +69,7 @@ export default function LoginPage() {
 
         {/* Abstract Animated Financial Network */}
         <div className="my-auto py-8 z-10">
-          <svg viewBox="0 0 460 260" className="w-full max-w-md mx-auto">
+          <svg aria-hidden="true" viewBox="0 0 460 260" className="w-full max-w-md mx-auto">
             <motion.line x1="70" y1="70" x2="220" y2="130" stroke="#38D9FF" strokeWidth="1.5" strokeOpacity="0.45" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2 }} />
             <motion.line x1="70" y1="190" x2="220" y2="130" stroke="#9B7CFF" strokeWidth="1.5" strokeOpacity="0.45" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4 }} />
             <motion.line x1="220" y1="130" x2="380" y2="70" stroke="#24D6A1" strokeWidth="1.5" strokeOpacity="0.55" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6 }} />
@@ -105,10 +108,12 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-4 text-xs">
             <div>
-              <label className="block text-[#94A3B8] mb-1">Email Address</label>
+              <label htmlFor="login-email" className="block text-[#94A3B8] mb-1">Email Address</label>
               <div className="relative">
                 <Mail className="h-4 w-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-email"
+                  autoComplete="email"
                   type="email"
                   required
                   value={email}
@@ -119,10 +124,12 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-[#94A3B8] mb-1">Password</label>
+              <label htmlFor="login-password" className="block text-[#94A3B8] mb-1">Password</label>
               <div className="relative">
                 <Lock className="h-4 w-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-password"
+                  autoComplete="current-password"
                   type="password"
                   required
                   value={password}

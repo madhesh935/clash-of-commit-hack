@@ -13,7 +13,9 @@ Rows are dicts. Timestamps are UTC ISO-8601 text (see timestamp()) and JSON
 columns are text.
 """
 
+import logging
 import sqlite3
+from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -23,6 +25,21 @@ from . import config
 
 BUSY_TIMEOUT_SECONDS = 30
 _current: ContextVar = ContextVar("finnexus_tx", default=None)  # (connection, writable)
+_commit_hooks: list[Callable[[], None]] = []
+log = logging.getLogger("finnexus.db")
+
+
+def on_commit(hook: Callable[[], None]) -> None:
+    """Call hook after every committed write transaction (used to wake WebSocket streams)."""
+    _commit_hooks.append(hook)
+
+
+def _committed() -> None:
+    for hook in _commit_hooks:
+        try:
+            hook()
+        except Exception:  # a listener must never turn a committed write into an error
+            log.exception("commit hook failed")
 
 
 def _dict_row(cursor, row) -> dict:
@@ -71,6 +88,8 @@ def tx(write: bool = True):
             _current.reset(token)
     finally:
         conn.close()  # rolls back anything not committed
+    if write:
+        _committed()
 
 
 def timestamp(value: datetime | str) -> str:

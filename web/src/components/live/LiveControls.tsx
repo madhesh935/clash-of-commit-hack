@@ -4,6 +4,7 @@ import React from 'react';
 import { Bot, RotateCcw, SkipForward, Play, Pause, WifiOff } from 'lucide-react';
 import { send } from '@/services/live/actions';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useLiveStore } from '@/store/useLiveStore';
 import { openTrace } from './TraceDrawer';
 
@@ -14,7 +15,9 @@ const button =
 export function DemoControls() {
   const connection = useLiveStore((s) => s.connection);
   const owner = useLiveStore((s) => s.session?.role === 'owner');
-  const { sandboxStreaming, setSandboxStreaming, resetAllSandboxData } = useFinNexusStore();
+  const { sandboxStreaming, setSandboxStreaming, resetAllSandboxData } = useFinNexusStore(
+    useShallow((s) => ({ sandboxStreaming: s.sandboxStreaming, setSandboxStreaming: s.setSandboxStreaming, resetAllSandboxData: s.resetAllSandboxData }))
+  );
   const live = connection === 'live';
 
   return (

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from . import api, config, integrations, payments, seed, ws
@@ -23,12 +24,29 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="FinNexus OS", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024)  # snapshots carry up to 1000 transactions
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT"],  # all the API uses
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",  # balances and transactions must not sit in shared caches
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",  # ignored over plain http
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
 
 
 @app.exception_handler(payments.PaymentInterrupted)

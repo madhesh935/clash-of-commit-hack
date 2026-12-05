@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { LIVE } from '@/services/api/client';
 import { AccountContext } from '@/types';
 import { formatINR } from '@/lib/format';
@@ -32,7 +33,9 @@ interface WorkspaceOption {
 
 export default function WorkspaceSelectorPage() {
   const router = useRouter();
-  const { user, accounts, investments: sampleInvestments, setActiveContext, pushToast } = useFinNexusStore();
+  const { user, accounts, investments: sampleInvestments, setActiveContext, pushToast } = useFinNexusStore(
+    useShallow((s) => ({ user: s.user, accounts: s.accounts, investments: s.investments, setActiveContext: s.setActiveContext, pushToast: s.pushToast }))
+  );
   const investments = LIVE ? [] : sampleInvestments;
 
   const personalTotal =

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Download, ShieldAlert, XCircle } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { LIVE } from '@/services/api/client';
 import { MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { downloadCSV, formatDateTime, formatINR } from '@/lib/format';
@@ -12,7 +13,9 @@ import { AnomalyAlert } from '@/types';
 
 export default function AnomaliesPage() {
   const router = useRouter();
-  const { accounts, transactions, anomalies, updateAnomalyStatus, triggerSandboxScenario } = useFinNexusStore();
+  const { accounts, transactions, anomalies, updateAnomalyStatus, triggerSandboxScenario } = useFinNexusStore(
+    useShallow((s) => ({ accounts: s.accounts, transactions: s.transactions, anomalies: s.anomalies, updateAnomalyStatus: s.updateAnomalyStatus, triggerSandboxScenario: s.triggerSandboxScenario }))
+  );
   const [selected, setSelected] = useState<AnomalyAlert | null>(anomalies[0] ?? null);
   const [noteInput, setNoteInput] = useState('');
 
@@ -185,6 +188,7 @@ export default function AnomaliesPage() {
               <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
                 <div className="flex gap-2">
                   <input
+                    aria-label="Investigation note"
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
                     placeholder="Add investigation note..."
@@ -252,6 +256,14 @@ export default function AnomaliesPage() {
               {anomalies.map((a) => (
                 <tr
                   key={a.id}
+                  tabIndex={0}
+                  aria-selected={activeAlert?.id === a.id}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelected(a);
+                    }
+                  }}
                   onClick={() => setSelected(a)}
                   className={`cursor-pointer transition-colors ${
                     activeAlert?.id === a.id ? 'bg-[#38D9FF]/10' : 'hover:bg-[var(--surface-2)]/60'

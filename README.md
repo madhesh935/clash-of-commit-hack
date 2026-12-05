@@ -23,6 +23,12 @@ A unified **personal, family, and small-business financial operating system** ba
 - **Anomaly Risk Graph & Resilience (`/anomalies`, `/resilience`)**: Interactive force-directed transaction risk graph linking merchants, accounts, and anomaly types alongside payment interruption recovery and event replay.
 - **Multi-Agent Flow & AI Companion (`/agents`, `/ai-assistant`)**: Movable 4-stage multi-agent flow topology with human-readable pipeline summaries, plus a multilingual voice-enabled AI Financial Companion and floating Co-Pilot.
 
+## Accessibility, Performance & Security
+
+- **Accessibility**: every form control has a label, icon-only buttons have names, menus report `aria-expanded` and close with Escape, dialogs are announced as dialogs, toasts are a live region, charts carry text descriptions, and a skip link and keyboard focus outline help keyboard users. Animations follow the OS "reduce motion" setting. The header's **Accessible mode** button (contrast icon) switches to colours that meet WCAG AA contrast; it is off by default and remembered per browser. With it on, axe-core reports no violations on any screen.
+- **Performance**: live updates are pushed to WebSocket clients when a write commits, instead of each client polling the database; components subscribe only to the store fields they use; d3 is imported per function; responses over 1 KB are gzip-compressed; indexes cover the time-range and balance queries.
+- **Security**: tokens are signed with `FINNEXUS_SECRET` or a random secret generated on first start (never a value in the code); responses carry `nosniff`, `DENY` framing, `no-referrer`, `no-store` and HSTS headers; CORS allows only the methods and headers the app uses; request bodies are size- and range-checked; Gemini calls are rate-limited and only ever see ledger figures, never contact details or journal notes.
+
 ## Getting Started
 
 ### Prerequisites
@@ -48,7 +54,7 @@ python -m uvicorn core.main:app --port 8000
 |---|---|---|
 | `FINNEXUS_DB` | `core/finnexus.db` | Local SQLite database path (seeded automatically on first start) |
 | `FINNEXUS_CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed frontend origins |
-| `FINNEXUS_SECRET` | Sandbox secret | Signing key for JWT auth tokens |
+| `FINNEXUS_SECRET` | Random, saved in git-ignored `core/.secret` | Signing key for auth tokens. Set it on any shared deployment |
 | `GEMINI_API_KEY` | *(optional)* | Enables Gemini responses in `family/llm.py` (falls back to deterministic rules when unset) |
 
 ### 2. Start the Next.js Frontend (`web/`)

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import * as d3 from 'd3';
+import { linkHorizontal } from 'd3';
 import { formatDateTime, formatINR } from '@/lib/format';
 import type { Account, AnomalyAlert, Transaction } from '@/types';
 
@@ -284,7 +284,7 @@ export function AnomalyRiskGraph({
     );
   };
 
-  const linkGen = d3.linkHorizontal();
+  const linkGen = linkHorizontal();
 
   if (!activeAlert) {
     return <div className="text-xs text-[var(--text-muted)] py-6">Select an alert above to visualize transaction relationships.</div>;
@@ -293,7 +293,7 @@ export function AnomalyRiskGraph({
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto">
-        <svg viewBox={`0 0 940 ${viewHeight}`} className="w-full min-w-[700px]" style={{ height: `${Math.min(280, viewHeight)}px` }}>
+        <svg role="group" aria-label="Anomaly risk graph: account, related transactions, merchant and risk signals" viewBox={`0 0 940 ${viewHeight}`} className="w-full min-w-[700px]" style={{ height: `${Math.min(280, viewHeight)}px` }}>
           {/* Column Labels */}
           {[
             { label: '1. ACCOUNT', x: 20 },
@@ -345,6 +345,17 @@ export function AnomalyRiskGraph({
             return (
               <g
                 key={node.id}
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                aria-label={clickable ? `Open alert for ${node.title}` : undefined}
+                onFocus={() => setHoveredId(node.id)}
+                onBlur={() => setHoveredId(null)}
+                onKeyDown={(e) => {
+                  if (clickable && node.alertRef && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onSelectAlert(node.alertRef);
+                  }
+                }}
                 onMouseEnter={() => setHoveredId(node.id)}
                 onMouseLeave={() => setHoveredId(null)}
                 onClick={() => {

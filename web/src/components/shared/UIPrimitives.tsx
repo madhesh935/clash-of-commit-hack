@@ -73,9 +73,9 @@ export function PanelCard({
         <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
           <div>
             {title && (
-              <h3 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+              <h2 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
                 {title}
-              </h3>
+              </h2>
             )}
             {subtitle && (
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>

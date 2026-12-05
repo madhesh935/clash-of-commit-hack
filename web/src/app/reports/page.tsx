@@ -15,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { downloadCSV, formatDateShort, formatINR } from '@/lib/format';
 import type { AccountContext } from '@/types';
@@ -55,7 +56,9 @@ export default function ReportsPage() {
     payables,
     anomalies,
     pushToast,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ activeContext: s.activeContext, accounts: s.accounts, transactions: s.transactions, budgets: s.budgets, investments: s.investments, family: s.family, allowances: s.allowances, approvals: s.approvals, goals: s.goals, business: s.business, inventory: s.inventory, receivables: s.receivables, payables: s.payables, anomalies: s.anomalies, pushToast: s.pushToast }))
+  );
 
   const [portalOverride, setPortalOverride] = useState<{ base: AccountContext; value: AccountContext } | null>(null);
   const [bilingualLang, setBilingualLang] = useState<'English' | 'Tamil' | 'Hindi'>('English');
@@ -652,7 +655,7 @@ export default function ReportsPage() {
 
             {/* Statement Rows Preview */}
             <div className="flex-1 flex flex-col">
-              <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/35 flex-1">
+              <div tabIndex={0} aria-label="Statements table" className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/35 flex-1">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[var(--surface-2)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                     <tr>

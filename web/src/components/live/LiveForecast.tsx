@@ -9,6 +9,7 @@ import { formatINR } from '@/lib/format';
 import { api } from '@/services/api/client';
 import type { ServerForecast } from '@/services/live/types';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useLiveStore } from '@/store/useLiveStore';
 import { day, ForecastFan } from './charts';
 
@@ -49,7 +50,9 @@ function Slider({
 }
 
 export function LiveForecast() {
-  const { accounts, savedSimulations, saveSimulation } = useFinNexusStore();
+  const { accounts, savedSimulations, saveSimulation } = useFinNexusStore(
+    useShallow((s) => ({ accounts: s.accounts, savedSimulations: s.savedSimulations, saveSimulation: s.saveSimulation }))
+  );
   const lastSeq = useLiveStore((s) => s.lastSeq);
 
   const [accountId, setAccountId] = useState(SHOP);

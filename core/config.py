@@ -1,4 +1,5 @@
 import os
+import secrets
 from pathlib import Path
 
 DEFAULT_DATABASE_PATH = Path(__file__).parent / "finnexus.db"
@@ -8,9 +9,29 @@ def database_path() -> str:
     return os.environ.get("FINNEXUS_DB") or str(DEFAULT_DATABASE_PATH)
 
 
-# Sandbox-only secret. It is stable across restarts so that tokens stay valid
-# and the frontend can reconnect after the backend comes back.
-SECRET = os.environ.get("FINNEXUS_SECRET", "finnexus-sandbox-secret")
+SECRET_FILE = Path(__file__).parent / ".secret"  # git-ignored
+
+
+def _signing_secret() -> str:
+    """FINNEXUS_SECRET, or else a random secret kept in SECRET_FILE.
+
+    Never a fixed value in the code, which anyone could read and use to forge
+    tokens. Kept in a file so that tokens stay valid across restarts and the
+    frontend can reconnect after the backend comes back.
+    """
+    if os.environ.get("FINNEXUS_SECRET"):
+        return os.environ["FINNEXUS_SECRET"]
+    try:
+        with SECRET_FILE.open("x", encoding="utf-8") as file:  # "x": never overwrite another process's
+            file.write(secrets.token_hex(32))
+    except FileExistsError:
+        pass
+    except OSError:  # read-only disk: tokens then last until the next restart
+        return secrets.token_hex(32)
+    return SECRET_FILE.read_text(encoding="utf-8").strip()
+
+
+SECRET = _signing_secret()
 
 CORS_ORIGINS = os.environ.get("FINNEXUS_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
 

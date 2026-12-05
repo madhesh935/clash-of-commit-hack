@@ -80,6 +80,8 @@ export interface FinNexusState {
   // Session & UI
   user: User;
   theme: 'dark' | 'light';
+  /** Accessible mode: higher-contrast colours. Off by default; remembered per browser. */
+  highContrast: boolean;
   sandboxMode: boolean;
   sandboxStreaming: boolean;
   activeContext: AccountContext;
@@ -122,6 +124,7 @@ export interface FinNexusState {
   // Actions
   setTheme: (theme: 'dark' | 'light') => void;
   toggleTheme: () => void;
+  setHighContrast: (on: boolean) => void;
   setActiveContext: (ctx: AccountContext) => void;
   setActiveAccountId: (accountId: string) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
@@ -205,6 +208,7 @@ function computeInventoryStatus(stock: number, reorderLevel: number): InventoryI
 export const useFinNexusStore = create<FinNexusState>((set, get) => ({
   user: DEMO_USER,
   theme: 'dark',
+  highContrast: false,
   sandboxMode: true,
   sandboxStreaming: false,
   activeContext: 'all',
@@ -245,6 +249,7 @@ export const useFinNexusStore = create<FinNexusState>((set, get) => ({
 
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
+  setHighContrast: (highContrast) => set({ highContrast }),
   setActiveContext: (activeContext) =>
     set(() => ({ activeContext, activeAccountId: 'all' })),
   setActiveAccountId: (activeAccountId) =>

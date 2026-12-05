@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Contrast,
   Cpu,
   FileBarChart,
   HeartHandshake,
@@ -28,9 +29,13 @@ import {
   X,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { formatINR } from '@/lib/format';
 import { GlobalModals } from '@/components/modals/GlobalModals';
 import { LIVE } from '@/services/api/client';
+import { MotionConfig } from 'framer-motion';
+
+const CONTRAST_KEY = 'finnexus-contrast';
 
 interface NavItem {
   label: string;
@@ -54,6 +59,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     user,
     theme,
     toggleTheme,
+    highContrast,
+    setHighContrast,
     sandboxStreaming,
     activeContext,
     activeAccountId,
@@ -70,7 +77,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     markNotificationRead,
     markAllNotificationsRead,
     addTransaction,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ user: s.user, theme: s.theme, toggleTheme: s.toggleTheme, highContrast: s.highContrast, setHighContrast: s.setHighContrast, sandboxStreaming: s.sandboxStreaming, activeContext: s.activeContext, activeAccountId: s.activeAccountId, setActiveAccountId: s.setActiveAccountId, accounts: s.accounts, transactions: s.transactions, approvals: s.approvals, anomalies: s.anomalies, notifications: s.notifications, sidebarCollapsed: s.sidebarCollapsed, setSidebarCollapsed: s.setSidebarCollapsed, mobileNavOpen: s.mobileNavOpen, setMobileNavOpen: s.setMobileNavOpen, markNotificationRead: s.markNotificationRead, markAllNotificationsRead: s.markAllNotificationsRead, addTransaction: s.addTransaction }))
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -82,6 +91,35 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // Accessible mode is remembered per browser, so it survives reloads and sign-outs.
+  useEffect(() => {
+    if (localStorage.getItem(CONTRAST_KEY) === 'more') setHighContrast(true);
+  }, [setHighContrast]);
+
+  useEffect(() => {
+    if (highContrast) document.documentElement.setAttribute('data-contrast', 'more');
+    else document.documentElement.removeAttribute('data-contrast');
+  }, [highContrast]);
+
+  const toggleHighContrast = () => {
+    const on = !highContrast;
+    setHighContrast(on);
+    if (on) localStorage.setItem(CONTRAST_KEY, 'more');
+    else localStorage.removeItem(CONTRAST_KEY);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMobileNavOpen(false);
+      setAccountMenuOpen(false);
+      setNotifMenuOpen(false);
+      setProfileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setMobileNavOpen]);
 
   // Reflow charts cleanly when sidebar opens or closes
   useEffect(() => {
@@ -311,7 +349,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   if (isAuthRoute) {
     return (
       <>
-        {children}
+        <main id="main-content" className="contents">
+          {children}
+        </main>
         <GlobalModals />
       </>
     );
@@ -351,6 +391,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         {isMobile ? (
           <button
             onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation menu"
             className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-2)]"
           >
             <X className="h-4 w-4" />
@@ -368,13 +409,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Navigation Groups */}
-      <nav className={`flex-1 overflow-y-auto py-3 space-y-3 ${sidebarCollapsed && !isMobile ? 'px-2' : 'px-2.5 space-y-4'}`}>
+      <nav aria-label="Main" className={`flex-1 overflow-y-auto py-3 space-y-3 ${sidebarCollapsed && !isMobile ? 'px-2' : 'px-2.5 space-y-4'}`}>
         {navGroups.map((group) => {
           const isGroupCollapsed = collapsedGroups[group.title] && !(sidebarCollapsed && !isMobile);
           return (
             <div key={group.title}>
               {(!sidebarCollapsed || isMobile) ? (
                 <button
+                  aria-expanded={!isGroupCollapsed}
                   onClick={() => toggleGroup(group.title)}
                   className="w-full flex items-center justify-between px-2.5 mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                 >
@@ -403,6 +445,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                         key={item.href + item.label}
                         href={item.href}
                         onClick={() => isMobile && setMobileNavOpen(false)}
+                        aria-label={isIconRail ? item.label : undefined}
+                        aria-current={active ? 'page' : undefined}
                         title={isIconRail ? item.label : undefined}
                         className={`relative flex items-center rounded-lg text-xs font-medium transition-colors ${
                           isIconRail
@@ -464,6 +508,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen w-full flex bg-[var(--bg-primary)] text-[var(--text-primary)] overflow-x-clip">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       {/* Desktop Left Sidebar — Fixed Full Height (Expands/Collapses to Icon Rail) */}
       <aside
         className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 h-dvh bg-[var(--bg-secondary)] border-r border-[var(--border-subtle)] transition-[width] duration-200 ${
@@ -477,10 +524,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
+            aria-hidden="true"
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative z-10 w-72 bg-[var(--bg-secondary)] border-r border-[var(--border-subtle)] h-dvh">
+          <aside role="dialog" aria-modal="true" aria-label="Navigation menu" className="relative z-10 w-72 bg-[var(--bg-secondary)] border-r border-[var(--border-subtle)] h-dvh">
             {renderSidebarContent(true)}
           </aside>
         </div>
@@ -507,6 +555,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <div className="relative max-w-xs w-full hidden sm:block">
               <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                type="search"
+                aria-label="Search merchants, modules and alerts"
                 value={searchQuery}
                 onFocus={() => setSearchOpen(true)}
                 onBlur={() => setTimeout(() => setSearchOpen(false), 180)}
@@ -585,6 +635,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             {/* Account Switcher Popover */}
             <div className="relative">
               <button
+                aria-haspopup="true"
+                aria-expanded={accountMenuOpen}
                 onClick={() => setAccountMenuOpen(!accountMenuOpen)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg surface-elevated text-xs font-medium hover:border-[#38D9FF]/40 transition-colors"
               >
@@ -653,9 +705,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             {/* Notifications Popover */}
             <div className="relative">
               <button
+                aria-expanded={notifMenuOpen}
                 onClick={() => setNotifMenuOpen(!notifMenuOpen)}
                 className="relative p-2 rounded-lg surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                aria-label="Notifications"
+                aria-label={unreadNotifs > 0 ? `Notifications, ${unreadNotifs} unread` : 'Notifications'}
               >
                 <Bell className="h-4 w-4" />
                 {unreadNotifs > 0 && (
@@ -701,15 +754,30 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <button
               onClick={toggleTheme}
               className="p-2 rounded-lg surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              aria-label="Toggle theme"
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
+            {/* Accessible Mode Toggle */}
+            <button
+              onClick={toggleHighContrast}
+              className={`p-2 rounded-lg surface-elevated hover:text-[var(--text-primary)] ${
+                highContrast ? 'text-[#38D9FF]' : 'text-[var(--text-secondary)]'
+              }`}
+              aria-pressed={highContrast}
+              aria-label="Accessible mode (higher contrast)"
+              title={highContrast ? 'Accessible mode on: higher contrast' : 'Turn on accessible mode: higher contrast'}
+            >
+              <Contrast className="h-4 w-4" />
+            </button>
+
             {/* Profile Menu */}
             <div className="relative">
               <button
+                aria-haspopup="true"
+                aria-expanded={profileMenuOpen}
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                 className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg surface-elevated hover:border-[#38D9FF]/40"
               >
@@ -740,13 +808,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 min-w-0 p-2.5 sm:p-4 pb-16 lg:pb-4 w-full">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-2.5 sm:p-4 pb-16 lg:pb-4 w-full">
           {children}
         </main>
       </div>
 
       {/* Mobile Bottom Navigation (Workspace-Filtered) */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-[var(--bg-secondary)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-5 h-14">
+      <nav aria-label="Quick navigation" className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-[var(--bg-secondary)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-5 h-14">
         {(activeContext === 'personal'
           ? [
               { label: 'Command', href: '/', icon: Home },
@@ -787,6 +855,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             : pathname === tabBase && !currentTab;
           return (
             <Link
+              aria-current={active ? 'page' : undefined}
               key={tab.href}
               href={tab.href}
               className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
@@ -808,7 +877,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#080B12]" />}>
-      <AppShellInner>{children}</AppShellInner>
+      {/* framer-motion animations follow the OS "reduce motion" setting */}
+      <MotionConfig reducedMotion="user">
+        <AppShellInner>{children}</AppShellInner>
+      </MotionConfig>
     </Suspense>
   );
 }

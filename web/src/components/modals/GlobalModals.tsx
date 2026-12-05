@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { PaymentMethod } from '@/types';
 import { formatINR } from '@/lib/format';
 import { LIVE } from '@/services/api/client';
@@ -70,7 +71,21 @@ export function GlobalModals() {
     toasts,
     dismissToast,
     pushToast,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ accounts: s.accounts, budgets: s.budgets, investments: s.investments, approvals: s.approvals, anomalies: s.anomalies, addTxnModalOpen: s.addTxnModalOpen, setAddTxnModalOpen: s.setAddTxnModalOpen, addBudgetModalOpen: s.addBudgetModalOpen, setAddBudgetModalOpen: s.setAddBudgetModalOpen, aiDrawerOpen: s.aiDrawerOpen, setAiDrawerOpen: s.setAiDrawerOpen, activeContext: s.activeContext, addTransaction: s.addTransaction, createBudget: s.createBudget, toasts: s.toasts, dismissToast: s.dismissToast, pushToast: s.pushToast }))
+  );
+
+  useEffect(() => {
+    if (!addTxnModalOpen && !addBudgetModalOpen && !aiDrawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (addTxnModalOpen) setAddTxnModalOpen(false);
+      else if (addBudgetModalOpen) setAddBudgetModalOpen(false);
+      else setAiDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [addTxnModalOpen, addBudgetModalOpen, aiDrawerOpen, setAddTxnModalOpen, setAddBudgetModalOpen, setAiDrawerOpen]);
 
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceHeard, setVoiceHeard] = useState('');
@@ -158,11 +173,14 @@ export function GlobalModals() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-transaction-title"
               className="w-full max-w-lg rounded-2xl surface-card p-6 shadow-2xl border border-[#38D9FF]/25"
             >
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                  <h2 id="add-transaction-title" className="text-base font-semibold text-[var(--text-primary)]">
                     Record Transaction
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)]">
@@ -268,10 +286,10 @@ export function GlobalModals() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    <label htmlFor="modals-globalmodals-amount" className="block text-xs text-[var(--text-secondary)] mb-1">
                       Amount (₹)
                     </label>
-                    <input
+                    <input id="modals-globalmodals-amount"
                       type="number"
                       step="1"
                       {...txnForm.register('amountRupees')}
@@ -279,10 +297,10 @@ export function GlobalModals() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    <label htmlFor="modals-globalmodals-type" className="block text-xs text-[var(--text-secondary)] mb-1">
                       Type
                     </label>
-                    <select
+                    <select id="modals-globalmodals-type"
                       {...txnForm.register('type')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
                     >
@@ -294,20 +312,20 @@ export function GlobalModals() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    <label htmlFor="modals-globalmodals-merchant-payee" className="block text-xs text-[var(--text-secondary)] mb-1">
                       Merchant / Payee
                     </label>
-                    <input
+                    <input id="modals-globalmodals-merchant-payee"
                       placeholder="e.g. Swiggy, Cash Vendor"
                       {...txnForm.register('merchant')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    <label htmlFor="modals-globalmodals-payment-method" className="block text-xs text-[var(--text-secondary)] mb-1">
                       Payment Method
                     </label>
-                    <select
+                    <select id="modals-globalmodals-payment-method"
                       {...txnForm.register('paymentMethod')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
                     >
@@ -322,10 +340,10 @@ export function GlobalModals() {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                  <label htmlFor="modals-globalmodals-description" className="block text-xs text-[var(--text-secondary)] mb-1">
                     Description
                   </label>
-                  <input
+                  <input id="modals-globalmodals-description"
                     placeholder="What was this transaction for?"
                     {...txnForm.register('description')}
                     className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
@@ -334,10 +352,10 @@ export function GlobalModals() {
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    <label htmlFor="modals-globalmodals-category" className="block text-xs text-[var(--text-secondary)] mb-1">
                       Category
                     </label>
-                    <select
+                    <select id="modals-globalmodals-category"
                       {...txnForm.register('category')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
                     >
@@ -355,10 +373,10 @@ export function GlobalModals() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    <label htmlFor="modals-globalmodals-account" className="block text-xs text-[var(--text-secondary)] mb-1">
                       Account
                     </label>
-                    <select
+                    <select id="modals-globalmodals-account"
                       {...txnForm.register('accountId')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
                     >
@@ -370,10 +388,10 @@ export function GlobalModals() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    <label htmlFor="modals-globalmodals-date" className="block text-xs text-[var(--text-secondary)] mb-1">
                       Date
                     </label>
-                    <input
+                    <input id="modals-globalmodals-date"
                       type="date"
                       {...txnForm.register('date')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
@@ -382,10 +400,10 @@ export function GlobalModals() {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                  <label htmlFor="modals-globalmodals-notes-optional" className="block text-xs text-[var(--text-secondary)] mb-1">
                     Notes (Optional)
                   </label>
-                  <input
+                  <input id="modals-globalmodals-notes-optional"
                     placeholder="Add receipt note or tag"
                     {...txnForm.register('notes')}
                     className="w-full rounded-lg surface-elevated px-3 py-2 text-sm text-[var(--text-primary)]"
@@ -427,11 +445,14 @@ export function GlobalModals() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-budget-title"
               className="w-full max-w-md rounded-2xl surface-card p-6 shadow-2xl border border-[#5378FF]/30"
             >
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-semibold">Create Monthly Budget</h2>
-                <button onClick={() => setAddBudgetModalOpen(false)} className="p-1 text-[var(--text-secondary)]">
+                <h2 id="add-budget-title" className="text-base font-semibold">Create Monthly Budget</h2>
+                <button onClick={() => setAddBudgetModalOpen(false)} aria-label="Close budget modal" className="p-1 text-[var(--text-secondary)]">
                   <X className="h-4 w-4" />
                 </button>
               </div>
@@ -450,24 +471,24 @@ export function GlobalModals() {
                 className="space-y-3"
               >
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Category</label>
-                  <input
+                  <label htmlFor="modals-globalmodals-category-2" className="block text-xs text-[var(--text-secondary)] mb-1">Category</label>
+                  <input id="modals-globalmodals-category-2"
                     {...budgetForm.register('category')}
                     className="w-full rounded-lg surface-elevated px-3 py-2 text-sm"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">Monthly Limit (₹)</label>
-                    <input
+                    <label htmlFor="modals-globalmodals-monthly-limit" className="block text-xs text-[var(--text-secondary)] mb-1">Monthly Limit (₹)</label>
+                    <input id="modals-globalmodals-monthly-limit"
                       type="number"
                       {...budgetForm.register('limitRupees')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">Alert Threshold (%)</label>
-                    <input
+                    <label htmlFor="modals-globalmodals-alert-threshold" className="block text-xs text-[var(--text-secondary)] mb-1">Alert Threshold (%)</label>
+                    <input id="modals-globalmodals-alert-threshold"
                       type="number"
                       {...budgetForm.register('alertThresholdPct')}
                       className="w-full rounded-lg surface-elevated px-3 py-2 text-sm"
@@ -475,8 +496,8 @@ export function GlobalModals() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Account</label>
-                  <select
+                  <label htmlFor="modals-globalmodals-account-2" className="block text-xs text-[var(--text-secondary)] mb-1">Account</label>
+                  <select id="modals-globalmodals-account-2"
                     {...budgetForm.register('accountId')}
                     className="w-full rounded-lg surface-elevated px-3 py-2 text-sm"
                   >
@@ -516,6 +537,8 @@ export function GlobalModals() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
             transition={{ duration: 0.18 }}
+            role="dialog"
+            aria-labelledby="ai-copilot-title"
             className="fixed bottom-32 lg:bottom-20 right-4 z-40 w-[calc(100vw-2rem)] sm:w-[410px] max-h-[72vh] rounded-2xl glass-panel border border-[#9B7CFF]/35 shadow-2xl flex flex-col p-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)] shrink-0">
@@ -524,7 +547,7 @@ export function GlobalModals() {
                   <Sparkles className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold">AI Insights & Co-Pilot</h3>
+                  <h3 id="ai-copilot-title" className="text-sm font-semibold">AI Insights & Co-Pilot</h3>
                   <p className="text-[11px] text-[var(--text-secondary)]">
                     {activeContext === 'all' ? 'Unified' : activeContext} intelligence & quick ask
                   </p>
@@ -582,6 +605,7 @@ export function GlobalModals() {
             <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2 shrink-0">
               <form onSubmit={handleQuickAsk} className="flex gap-2">
                 <input
+                  aria-label="Ask the AI co-pilot"
                   value={quickPrompt}
                   onChange={(e) => setQuickPrompt(e.target.value)}
                   placeholder="Ask about cashflow, SIPs, family..."
@@ -611,6 +635,7 @@ export function GlobalModals() {
       <button
         onClick={() => setAiDrawerOpen(!aiDrawerOpen)}
         className="fixed bottom-16 lg:bottom-5 right-5 z-40 h-11 w-11 rounded-full bg-gradient-to-br from-[#38D9FF] via-[#5378FF] to-[#9B7CFF] text-white shadow-xl hover:scale-105 hover:brightness-110 transition-all border border-white/20 flex items-center justify-center"
+        aria-expanded={aiDrawerOpen}
         aria-label="Toggle Floating AI Co-Pilot"
         title="AI Insights & Co-Pilot"
       >
@@ -618,7 +643,7 @@ export function GlobalModals() {
       </button>
 
       {/* Toast Stack */}
-      <div className="fixed top-16 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+      <div role="status" aria-live="polite" className="fixed top-16 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div
@@ -639,6 +664,7 @@ export function GlobalModals() {
                 )}
               </div>
               <button
+                aria-label="Dismiss notification"
                 onClick={() => dismissToast(t.id)}
                 className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >

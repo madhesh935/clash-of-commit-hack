@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
@@ -42,7 +43,9 @@ function ParentPortalContent() {
     simulateAllowanceTransfer,
     updateMemberControls,
     contributeToGoal,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ family: s.family, allowances: s.allowances, approvals: s.approvals, goals: s.goals, parentUnlocked: s.parentUnlocked, parentSecretKey: s.parentSecretKey, unlockParentPortal: s.unlockParentPortal, lockParentPortal: s.lockParentPortal, updateParentSecretKey: s.updateParentSecretKey, saveAllowance: s.saveAllowance, toggleAllowancePause: s.toggleAllowancePause, simulateAllowanceTransfer: s.simulateAllowanceTransfer, updateMemberControls: s.updateMemberControls, contributeToGoal: s.contributeToGoal }))
+  );
 
   // Secret Key Gate state
   const [secretInput, setSecretInput] = useState('');
@@ -131,12 +134,13 @@ function ParentPortalContent() {
 
           <form onSubmit={handleUnlock} className="space-y-3 text-xs">
             <div>
-              <label className="block text-[var(--text-secondary)] mb-1.5 font-medium">
+              <label htmlFor="guardian-secret-key" className="block text-[var(--text-secondary)] mb-1.5 font-medium">
                 Guardian Secret Key
               </label>
               <div className="relative">
                 <KeyRound className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
+                  id="guardian-secret-key"
                   type={showKey ? 'text' : 'password'}
                   value={secretInput}
                   onChange={(e) => {
@@ -234,6 +238,7 @@ function ParentPortalContent() {
           >
             <input
               type="text"
+              aria-label="New guardian secret key"
               value={newSecretKey}
               onChange={(e) => setNewSecretKey(e.target.value)}
               placeholder={`Current key: ${parentSecretKey}`}
@@ -357,8 +362,8 @@ function ParentPortalContent() {
           <PanelCard className="xl:col-span-5 flex flex-col h-full" title="Configure Allowance & Rules" subtitle="Create, edit, pause or disburse allowance">
             <form onSubmit={handleSaveAllowance} className="space-y-3 text-xs">
               <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Child / Teen Member</label>
-                <select
+                <label htmlFor="family-parent-child-teen-member" className="block text-[var(--text-secondary)] mb-1">Child / Teen Member</label>
+                <select id="family-parent-child-teen-member"
                   value={allwMemberId}
                   onChange={(e) => setAllwMemberId(e.target.value)}
                   className="w-full rounded-lg surface-elevated px-3 py-2"
@@ -372,12 +377,12 @@ function ParentPortalContent() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Monthly Allowance (₹)</label>
-                  <input type="number" value={allwAmountRupees} onChange={(e) => setAllwAmountRupees(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
+                  <label htmlFor="family-parent-monthly-allowance" className="block text-[var(--text-secondary)] mb-1">Monthly Allowance (₹)</label>
+                  <input id="family-parent-monthly-allowance" type="number" value={allwAmountRupees} onChange={(e) => setAllwAmountRupees(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Frequency</label>
-                  <select value={allwFreq} onChange={(e) => setAllwFreq(e.target.value as 'monthly' | 'weekly' | 'biweekly')} className="w-full rounded-lg surface-elevated px-3 py-2">
+                  <label htmlFor="family-parent-frequency" className="block text-[var(--text-secondary)] mb-1">Frequency</label>
+                  <select id="family-parent-frequency" value={allwFreq} onChange={(e) => setAllwFreq(e.target.value as 'monthly' | 'weekly' | 'biweekly')} className="w-full rounded-lg surface-elevated px-3 py-2">
                     <option value="monthly">Monthly</option>
                     <option value="biweekly">Bi-weekly</option>
                     <option value="weekly">Weekly</option>
@@ -386,17 +391,17 @@ function ParentPortalContent() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Start Date</label>
-                  <input type="date" value={allwStartDate} onChange={(e) => setAllwStartDate(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
+                  <label htmlFor="family-parent-start-date" className="block text-[var(--text-secondary)] mb-1">Start Date</label>
+                  <input id="family-parent-start-date" type="date" value={allwStartDate} onChange={(e) => setAllwStartDate(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Daily Spending Limit (₹)</label>
-                  <input type="number" value={allwDailyLimitRupees} onChange={(e) => setAllwDailyLimitRupees(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
+                  <label htmlFor="family-parent-daily-spending-limit" className="block text-[var(--text-secondary)] mb-1">Daily Spending Limit (₹)</label>
+                  <input id="family-parent-daily-spending-limit" type="number" value={allwDailyLimitRupees} onChange={(e) => setAllwDailyLimitRupees(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
                 </div>
               </div>
               <div>
-                <label className="block text-[var(--text-secondary)] mb-1">Blocked Categories (comma-separated)</label>
-                <input value={allwRestrictions} onChange={(e) => setAllwRestrictions(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
+                <label htmlFor="family-parent-blocked-categories-comma-separated" className="block text-[var(--text-secondary)] mb-1">Blocked Categories (comma-separated)</label>
+                <input id="family-parent-blocked-categories-comma-separated" value={allwRestrictions} onChange={(e) => setAllwRestrictions(e.target.value)} className="w-full rounded-lg surface-elevated px-3 py-2" />
               </div>
               <button type="submit" className="w-full py-2 rounded-lg bg-[#38D9FF] text-[#080B12] font-semibold">
                 Save Allowance Configuration

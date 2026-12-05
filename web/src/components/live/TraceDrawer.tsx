@@ -86,7 +86,7 @@ function Panel({ id }: { id: string }) {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/50" onClick={() => useLiveStore.setState({ drawer: null })} />
+      <div aria-hidden="true" className="absolute inset-0 bg-black/50" onClick={() => useLiveStore.setState({ drawer: null })} />
       <aside role="dialog" aria-modal="true" aria-label="Agent traces" className="relative w-full max-w-sm h-dvh overflow-y-auto bg-[var(--bg-secondary)] border-l border-[var(--border-subtle)] p-4 space-y-3 text-xs">
         <div className="flex items-start justify-between gap-2">
           <div>

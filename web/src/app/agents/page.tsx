@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
-import * as d3 from 'd3';
+import { linkHorizontal, linkVertical } from 'd3';
 import {
   Activity,
   ArrowRight,
@@ -366,8 +366,8 @@ export default function AgentsObservatoryPage() {
   const nodeW = 184;
   const nodeH = 78;
 
-  const hLink = d3.linkHorizontal();
-  const vLink = d3.linkVertical();
+  const hLink = linkHorizontal();
+  const vLink = linkVertical();
 
   const activeSet = useMemo(() => new Set(FLOW_VIEWS[selectedView].agentIds), [selectedView]);
 
@@ -507,6 +507,8 @@ export default function AgentsObservatoryPage() {
           <div className="flex-1 flex flex-col justify-between space-y-3">
             <div className="relative flex-1 flex items-center overflow-x-auto">
               <svg
+                role="group"
+                aria-label="Agent pipeline flow diagram"
                 ref={svgRef}
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 className="w-full min-w-[740px] h-full min-h-[430px] select-none"

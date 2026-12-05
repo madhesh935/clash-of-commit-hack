@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
 import { LIVE } from '@/services/api/client';
@@ -75,7 +76,9 @@ export default function AIAssistantPage() {
     journals,
     addJournalEntry,
     pushToast,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ accounts: s.accounts, budgets: s.budgets, approvals: s.approvals, anomalies: s.anomalies, journals: s.journals, addJournalEntry: s.addJournalEntry, pushToast: s.pushToast }))
+  );
 
   const [language, setLanguage] = useState<LanguageOption>('English');
   const [input, setInput] = useState('');
@@ -321,6 +324,7 @@ export default function AIAssistantPage() {
         <div className="flex items-center gap-2">
           <Globe2 className="h-4 w-4 text-[#38D9FF]" />
           <select
+            aria-label="Companion language"
             value={language}
             onChange={(e) => {
               const lang = e.target.value as LanguageOption;
@@ -443,6 +447,7 @@ export default function AIAssistantPage() {
                 className="flex gap-2"
               >
                 <input
+                  aria-label="Message the money companion"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={`Ask anything in ${language}...`}
@@ -519,6 +524,7 @@ export default function AIAssistantPage() {
           >
             <form onSubmit={handleSaveJournal} className="space-y-2 mb-3 text-xs">
               <input
+                aria-label="Journal entry title"
                 value={journalTitle}
                 onChange={(e) => setJournalTitle(e.target.value)}
                 placeholder="Milestone or note title..."
@@ -526,6 +532,7 @@ export default function AIAssistantPage() {
               />
               <textarea
                 rows={2}
+                aria-label="Journal reflection"
                 value={journalNote}
                 onChange={(e) => setJournalNote(e.target.value)}
                 placeholder="Write a brief financial reflection..."
@@ -533,6 +540,7 @@ export default function AIAssistantPage() {
               />
               <div className="flex gap-2">
                 <select
+                  aria-label="Mood"
                   value={journalMood}
                   onChange={(e) => setJournalMood(e.target.value)}
                   className="flex-1 rounded-lg surface-elevated px-2.5 py-1.5"

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { AnimatedINR, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateTime, formatINR } from '@/lib/format';
 
@@ -108,7 +109,9 @@ const EXPENSE_STYLE = [
 ];
 
 export default function ChildFamilyPage() {
-  const { family, approvals, transactions, submitChildPurchaseRequest } = useFinNexusStore();
+  const { family, approvals, transactions, submitChildPurchaseRequest } = useFinNexusStore(
+    useShallow((s) => ({ family: s.family, approvals: s.approvals, transactions: s.transactions, submitChildPurchaseRequest: s.submitChildPurchaseRequest }))
+  );
 
   const teens = family.members.filter((m) => m.role === 'teen');
   const [selectedTeenId, setSelectedTeenId] = useState(teens[0]?.id || 'user_teen_01');
@@ -804,6 +807,7 @@ export default function ChildFamilyPage() {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <input
+                  aria-label="Shop name"
                   value={reqMerchant}
                   onChange={(e) => setReqMerchant(e.target.value)}
                   placeholder="Shop name"
@@ -812,6 +816,7 @@ export default function ChildFamilyPage() {
                 />
                 <input
                   type="number"
+                  aria-label="Amount in rupees"
                   value={reqAmountRupees}
                   onChange={(e) => setReqAmountRupees(e.target.value)}
                   disabled={selectedTeen.isFrozen}
@@ -819,6 +824,7 @@ export default function ChildFamilyPage() {
                 />
               </div>
               <input
+                aria-label="Reason for the request"
                 value={reqReason}
                 onChange={(e) => setReqReason(e.target.value)}
                 placeholder="Tell Mom or Dad why you want this..."
@@ -920,12 +926,13 @@ export default function ChildFamilyPage() {
               className="flex gap-2"
             >
               <input
+                aria-label={`Message ${activeBuddy.label}`}
                 value={coachInput}
                 onChange={(e) => setCoachInput(e.target.value)}
                 placeholder={`Chat with ${activeBuddy.label}...`}
                 className="flex-1 rounded-lg surface-elevated px-3 py-1.5 text-xs"
               />
-              <button type="submit" className="px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12]">
+              <button type="submit" aria-label="Send message" className="px-3 py-1.5 rounded-lg bg-[#38D9FF] text-[#080B12]">
                 <Send className="h-3.5 w-3.5" />
               </button>
             </form>

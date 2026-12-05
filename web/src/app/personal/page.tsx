@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 import { LIVE } from '@/services/api/client';
 import { AnimatedINR, MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatDateShort, formatINR } from '@/lib/format';
@@ -64,7 +65,9 @@ function PersonalContent() {
     updateBudgetLimit,
     toggleSubscriptionStatus,
     pushToast,
-  } = useFinNexusStore();
+  } = useFinNexusStore(
+    useShallow((s) => ({ accounts: s.accounts, transactions: s.transactions, budgets: s.budgets, subscriptions: s.subscriptions, addTransaction: s.addTransaction, setAddTxnModalOpen: s.setAddTxnModalOpen, setAddBudgetModalOpen: s.setAddBudgetModalOpen, updateBudgetLimit: s.updateBudgetLimit, toggleSubscriptionStatus: s.toggleSubscriptionStatus, pushToast: s.pushToast }))
+  );
 
   const [voiceText, setVoiceText] = useState('');
   const [voiceActive, setVoiceActive] = useState(false);
@@ -256,6 +259,7 @@ function PersonalContent() {
               {voiceActive ? 'Stop Mic' : 'Start Voice'}
             </button>
             <input
+              aria-label="Describe an expense"
               value={voiceText}
               onChange={(e) => setVoiceText(e.target.value)}
               placeholder='Speak or type e.g. "Paid 450 on Swiggy lunch via UPI"'
@@ -427,6 +431,7 @@ function PersonalContent() {
                       <div className="flex items-center gap-1">
                         <input
                           type="number"
+                          aria-label="Monthly limit in rupees"
                           value={editingLimitRupees}
                           onChange={(e) => setEditingLimitRupees(e.target.value)}
                           className="w-20 px-1.5 py-0.5 rounded bg-[var(--bg-primary)] text-xs"

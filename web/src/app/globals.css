@@ -90,3 +90,74 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(56, 217, 255, 0.45);
 }
+
+/* Accessibility: shown only to keyboard users, never on mouse clicks */
+.skip-link {
+  position: fixed;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  background: #38d9ff;
+  color: #080b12;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+:focus-visible {
+  outline: 2px solid #38d9ff;
+  outline-offset: 2px;
+}
+
+/* Accessible mode (header toggle): every text colour meets WCAG AA contrast (4.5:1).
+   The default look is unchanged; these rules apply only while the mode is on. */
+[data-theme='dark'][data-contrast='more'] {
+  --text-muted: #7c8ca2;
+}
+
+[data-contrast='more'] .text-\[\#64748B\],
+[data-contrast='more'] .placeholder\:text-\[var\(--text-muted\)\]::placeholder {
+  color: #7c8ca2;
+}
+
+[data-contrast='more'] [fill='#64748B' i] {
+  fill: #7c8ca2;
+}
+
+[data-contrast='more'] .bg-\[\#5378FF\] {
+  background-color: #4c6de8;
+}
+
+[data-contrast='more'] .bg-\[\#9B7CFF\] {
+  background-color: #7e64cf;
+}
+
+[data-contrast='more'] .bg-\[\#FF5B70\] {
+  background-color: #c94858;
+}
+
+[data-contrast='more'] .text-\[\#9B7CFF\] {
+  color: #a083ff;
+}
+
+/* dimmed (not yet earned) badges stay dimmed, but readable */
+[data-contrast='more'] .opacity-45 {
+  opacity: 0.65;
+}
+
+/* Respect the operating system's "reduce motion" setting */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

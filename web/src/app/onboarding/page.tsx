@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, CheckCircle2, Rocket, Sparkles } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 
 const STEPS = [
   'Welcome to FinNexus OS',
@@ -16,7 +17,9 @@ const STEPS = [
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { updateUserProfile, setActiveContext, pushToast } = useFinNexusStore();
+  const { updateUserProfile, setActiveContext, pushToast } = useFinNexusStore(
+    useShallow((s) => ({ updateUserProfile: s.updateUserProfile, setActiveContext: s.setActiveContext, pushToast: s.pushToast }))
+  );
 
   const [step, setStep] = useState(0);
   const [profileType, setProfileType] = useState<'Individual' | 'Parent / Family' | 'Business owner'>('Business owner');
@@ -103,16 +106,16 @@ export default function OnboardingPage() {
             <h2 className="text-lg font-bold">Configure Financial Preferences</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[#94A3B8] mb-1">Monthly Income (₹)</label>
-                <input type="number" value={monthlyIncome} onChange={(e) => setMonthlyIncome(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+                <label htmlFor="onboarding-monthly-income" className="block text-[#94A3B8] mb-1">Monthly Income (₹)</label>
+                <input id="onboarding-monthly-income" type="number" value={monthlyIncome} onChange={(e) => setMonthlyIncome(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-[#94A3B8] mb-1">Target Savings Rate (%)</label>
-                <input type="number" value={savingsTargetPct} onChange={(e) => setSavingsTargetPct(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+                <label htmlFor="onboarding-target-savings-rate" className="block text-[#94A3B8] mb-1">Target Savings Rate (%)</label>
+                <input id="onboarding-target-savings-rate" type="number" value={savingsTargetPct} onChange={(e) => setSavingsTargetPct(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-[#94A3B8] mb-1">Companion Language</label>
-                <select value={language} onChange={(e) => setLanguage(e.target.value as typeof language)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm">
+                <label htmlFor="onboarding-companion-language" className="block text-[#94A3B8] mb-1">Companion Language</label>
+                <select id="onboarding-companion-language" value={language} onChange={(e) => setLanguage(e.target.value as typeof language)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm">
                   <option value="English">English</option>
                   <option value="Tamil">Tamil</option>
                   <option value="Hindi">Hindi</option>
@@ -128,12 +131,12 @@ export default function OnboardingPage() {
             <h2 className="text-lg font-bold">Set Initial Financial Goal</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[#94A3B8] mb-1">Primary Goal Name</label>
-                <input value={goalName} onChange={(e) => setGoalName(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+                <label htmlFor="onboarding-primary-goal-name" className="block text-[#94A3B8] mb-1">Primary Goal Name</label>
+                <input id="onboarding-primary-goal-name" value={goalName} onChange={(e) => setGoalName(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-[#94A3B8] mb-1">Target Amount (₹)</label>
-                <input type="number" value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+                <label htmlFor="onboarding-target-amount" className="block text-[#94A3B8] mb-1">Target Amount (₹)</label>
+                <input id="onboarding-target-amount" type="number" value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
               </div>
             </div>
           </div>

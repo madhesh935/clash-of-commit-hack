@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowRight } from 'lucide-react';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 
 const registerSchema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
@@ -21,7 +22,9 @@ type RegisterForm = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { updateUserProfile, pushToast } = useFinNexusStore();
+  const { updateUserProfile, pushToast } = useFinNexusStore(
+    useShallow((s) => ({ updateUserProfile: s.updateUserProfile, pushToast: s.pushToast }))
+  );
 
   const {
     register,
@@ -61,30 +64,30 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 text-xs">
           <div>
-            <label className="block text-[#94A3B8] mb-1">Full Name</label>
-            <input {...register('fullName')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+            <label htmlFor="register-full-name" className="block text-[#94A3B8] mb-1">Full Name</label>
+            <input id="register-full-name" {...register('fullName')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
             {errors.fullName && <p className="text-[#FF5B70] mt-0.5">{errors.fullName.message}</p>}
           </div>
           <div>
-            <label className="block text-[#94A3B8] mb-1">Email</label>
-            <input type="email" {...register('email')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+            <label htmlFor="register-email" className="block text-[#94A3B8] mb-1">Email</label>
+            <input id="register-email" type="email" {...register('email')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
             {errors.email && <p className="text-[#FF5B70] mt-0.5">{errors.email.message}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[#94A3B8] mb-1">Password</label>
-              <input type="password" {...register('password')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+              <label htmlFor="register-password" className="block text-[#94A3B8] mb-1">Password</label>
+              <input id="register-password" type="password" {...register('password')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
               {errors.password && <p className="text-[#FF5B70] mt-0.5">{errors.password.message}</p>}
             </div>
             <div>
-              <label className="block text-[#94A3B8] mb-1">Mobile Number</label>
-              <input {...register('mobile')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
+              <label htmlFor="register-mobile-number" className="block text-[#94A3B8] mb-1">Mobile Number</label>
+              <input id="register-mobile-number" {...register('mobile')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm" />
               {errors.mobile && <p className="text-[#FF5B70] mt-0.5">{errors.mobile.message}</p>}
             </div>
           </div>
           <div>
-            <label className="block text-[#94A3B8] mb-1">Primary Account Type</label>
-            <select {...register('accountType')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm">
+            <label htmlFor="register-primary-account-type" className="block text-[#94A3B8] mb-1">Primary Account Type</label>
+            <select id="register-primary-account-type" {...register('accountType')} className="w-full rounded-xl bg-[#1B2333] border border-white/10 px-3 py-2 text-sm">
               <option value="Individual">Individual</option>
               <option value="Parent / Family">Parent / Family</option>
               <option value="Business Owner">Business Owner</option>

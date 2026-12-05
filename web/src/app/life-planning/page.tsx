@@ -15,6 +15,7 @@ import {
 import { MetricKpiCard, PanelCard, StatusPill } from '@/components/shared/UIPrimitives';
 import { formatINR } from '@/lib/format';
 import { useFinNexusStore } from '@/store/useFinNexusStore';
+import { useShallow } from 'zustand/react/shallow';
 
 type LifeEventId = 'marriage' | 'job_change' | 'childbirth' | 'freelancing' | 'home' | 'education' | 'startup';
 
@@ -35,7 +36,9 @@ function LifePlanningContent() {
   const setActiveTab = (tab: string) =>
     router.replace(tab === 'retirement' ? '/life-planning' : `/life-planning?tab=${tab}`, { scroll: false });
 
-  const { goals } = useFinNexusStore();
+  const { goals } = useFinNexusStore(
+    useShallow((s) => ({ goals: s.goals }))
+  );
 
   // Retirement controls
   const [currentAge, setCurrentAge] = useState(34);
@@ -161,27 +164,27 @@ function LifePlanningContent() {
           <div className="space-y-3 text-xs">
             <div>
               <div className="flex justify-between mb-1"><span>Monthly SIP</span><strong className="font-mono">₹{monthlySipRupees.toLocaleString('en-IN')}</strong></div>
-              <input type="range" min={5000} max={150000} step={1000} value={monthlySipRupees} onChange={(e) => setMonthlySipRupees(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
+              <input type="range" min={5000} max={150000} step={1000} aria-label="Monthly SIP" value={monthlySipRupees} onChange={(e) => setMonthlySipRupees(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
             </div>
             <div>
               <div className="flex justify-between mb-1"><span>Target Retirement Age</span><strong className="font-mono">{retireAge} yrs</strong></div>
-              <input type="range" min={45} max={70} value={retireAge} onChange={(e) => setRetireAge(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
+              <input type="range" min={45} max={70} aria-label="Target Retirement Age" value={retireAge} onChange={(e) => setRetireAge(Number(e.target.value))} className="w-full accent-[#38D9FF]" />
             </div>
             <div>
               <div className="flex justify-between mb-1"><span>Current Age</span><strong className="font-mono">{currentAge} yrs</strong></div>
-              <input type="range" min={22} max={55} value={currentAge} onChange={(e) => setCurrentAge(Math.min(retireAge - 2, Number(e.target.value)))} className="w-full accent-[#5378FF]" />
+              <input type="range" min={22} max={55} aria-label="Current Age" value={currentAge} onChange={(e) => setCurrentAge(Math.min(retireAge - 2, Number(e.target.value)))} className="w-full accent-[#5378FF]" />
             </div>
             <div>
               <div className="flex justify-between mb-1"><span>Return Assumption</span><strong className="font-mono">{returnPct}%</strong></div>
-              <input type="range" min={6} max={16} step={0.5} value={returnPct} onChange={(e) => setReturnPct(Number(e.target.value))} className="w-full accent-[#24D6A1]" />
+              <input type="range" min={6} max={16} step={0.5} aria-label="Return Assumption" value={returnPct} onChange={(e) => setReturnPct(Number(e.target.value))} className="w-full accent-[#24D6A1]" />
             </div>
             <div>
               <div className="flex justify-between mb-1"><span>Inflation Assumption</span><strong className="font-mono">{inflationPct}%</strong></div>
-              <input type="range" min={3} max={9} step={0.5} value={inflationPct} onChange={(e) => setInflationPct(Number(e.target.value))} className="w-full accent-[#FFB547]" />
+              <input type="range" min={3} max={9} step={0.5} aria-label="Inflation Assumption" value={inflationPct} onChange={(e) => setInflationPct(Number(e.target.value))} className="w-full accent-[#FFB547]" />
             </div>
             <div>
               <div className="flex justify-between mb-1"><span>Monthly Retirement Expense</span><strong className="font-mono">₹{monthlyRetireExpenseRupees.toLocaleString('en-IN')}</strong></div>
-              <input type="range" min={30000} max={250000} step={5000} value={monthlyRetireExpenseRupees} onChange={(e) => setMonthlyRetireExpenseRupees(Number(e.target.value))} className="w-full accent-[#9B7CFF]" />
+              <input type="range" min={30000} max={250000} step={5000} aria-label="Monthly Retirement Expense" value={monthlyRetireExpenseRupees} onChange={(e) => setMonthlyRetireExpenseRupees(Number(e.target.value))} className="w-full accent-[#9B7CFF]" />
             </div>
           </div>
         </PanelCard>

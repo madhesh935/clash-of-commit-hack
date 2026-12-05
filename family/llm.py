@@ -13,6 +13,9 @@ import json
 import logging
 import os
 import re
+import threading
+import time
+from collections import deque
 from pathlib import Path
 
 log = logging.getLogger("uvicorn.error")  # shows up in the server's own output
@@ -55,6 +58,23 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
+# Caps model calls so an open demo link cannot run up the API bill; past it the rules answer.
+MAX_CALLS_PER_MINUTE = 20
+_recent_calls: deque[float] = deque()
+_calls_lock = threading.Lock()
+
+
+def _within_rate_limit() -> bool:
+    now = time.monotonic()
+    with _calls_lock:
+        while _recent_calls and now - _recent_calls[0] > 60:
+            _recent_calls.popleft()
+        if len(_recent_calls) >= MAX_CALLS_PER_MINUTE:
+            return False
+        _recent_calls.append(now)
+        return True
+
+
 _AMOUNT = re.compile(r"₹\s?\d[\d,]*(?:\.\d+)?")
 
 
@@ -80,6 +100,9 @@ def _setting(name: str) -> str | None:
 def ask(question: str, language: str, figures: dict) -> dict | None:
     """Return {"text", "topic", "model"}, or None if the rules should answer."""
     if os.environ.get("FINNEXUS_LLM", "").lower() == "off":
+        return None
+    if not _within_rate_limit():
+        log.warning("companion: over %d model calls a minute; answering from rules", MAX_CALLS_PER_MINUTE)
         return None
     facts = json.dumps(figures, ensure_ascii=False)
     prompt = "\n".join(["<figures>", facts, "</figures>", "", f"Reply language: {language}", f"Question: {question}"])
